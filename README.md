@@ -1,28 +1,51 @@
 # RAX3000QY-S1f-FINAL
 
-面向中国移动 CMCC RAX3000QY 的 ImmortalWrt S1f 固件维护工程。目标是在 256 MiB 内存设备上保留 NSS 加速、双频 Wi-Fi、无线扫描、信道分析和可保留配置的 Web 升级路径，并提供一套可复核的构建流程。
+**给中国移动 RAX3000QY（IPQ5018 + QCN6122、256 MiB RAM）用户的 ImmortalWrt 固件工程。** 采用 QSDK 5.4.164、32 位 ARM，侧重小内存设备的日常可用性、NSS IPv4 加速、双频 AP 扫描和 Web 升级。提供源码、依赖清单、双镜像构建与验收流程。
 
-[运行 GitHub Actions](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/workflows/build-firmware.yml) · [依赖归档](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/releases/tag/dl-qsdk-10) · [工作流源码](.github/workflows/build-firmware.yml) · [构建记录](GITHUB_ACTIONS.md)
-
-> **下载前请注意**　默认 Actions 使用临时构建密钥。即使编译和结构校验全部通过，下载的镜像仍只用于验证，不可直接刷机。R132 是已经在目标机启动的本地签名版本。后续构建不会自动继承它的实机验证结果。
+[本地编译](#local-build) · [GitHub Actions](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/workflows/build-firmware.yml) · [依赖归档](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/releases/tag/dl-qsdk-10) · [工作流](.github/workflows/build-firmware.yml) · [历史记录](GITHUB_ACTIONS.md)
 
 ## 一、结论摘要
 
-### 支持范围
+### 是否适合你
 
-| 项目 | 当前基线 |
-|---|---|
-| 源码与分支 | S1f FINAL，默认分支 `main` |
-| 内核与目标 | Linux 5.4.164，`ipq50xx/arm`，32 位 ARM |
-| 硬件 | IPQ5018 + QCN6122，256 MiB RAM，NAND / UBI |
-| 板级标识 | 系统报告 `cmcc,rax3000q`，构建标识 `cmcc_rax3000q` |
-| 镜像 | `*-nand-factory.ubi` 与 `*-nand-sysupgrade.bin` |
+适合希望保留高通 NSS、使用 LuCI 管理双频 Wi-Fi，且能核实分区和恢复方法的 RAX3000QY 用户。若你需要主线新内核、任意插件随时更新、已验证的 IPv6 硬件加速或长期高负载保证，请先阅读下方限制。首次测试建议用有线连接的备用机。
 
-本项目中的 QY 样机报告为 RAX3000Q。其他批次应先核对板型、引导、分区表与 UBI 布局。相同 SoC 或相似商品名不能证明可直接刷写。
+> **先核对设备和镜像。** 本项目的 QY 样机在系统中报告为 `cmcc,rax3000q`。样机使用 NWRT U-Boot 和对应 MIBIB，NAND 的 `rootfs` 分区为 110 MiB（0x06e00000）。不同批次、原厂引导、其他分区布局或相同芯片的其他机型没有得到通用兼容验证。不要只凭型号相似刷入。
 
-### 当前进度
+### 做了什么，测试到了哪一步
 
-验收记录截至 R8-137（2026-12-23）。下表分别记录实机、离线重编和云端流水线的结果。
+| 功能 | 实现与实测 | 仍需注意 |
+|---|---|---|
+| **内存余量** | 旧 5.15.150 方案 Linux 管理总量约 166.62 MiB，本方案约 **180.13 MiB**，多约 **13.5 MiB**。R132 启动约 12 分钟时，空闲约 **54.7 MiB**，可用约 **48.8 MiB** | 用户界面曾显示空闲约 60 M。短时读数不能当作长期最低值，不能把系统差异全部算成某一项补丁的收益 |
+| **NSS / ECM 加速** | 集成 qca-nss-drv、qca-nss-dp、ECM、QCA SSDK。R132 自然业务窗口内 NSS IPv4 special 收发各增加 **1,117 包**，hash hits 增加 **1,141** | 观察到 IPv4 加速路径工作。未测峰值吞吐、全部流量卸载比例或 IPv6 加速效果 |
+| **Wi-Fi 扫描** | 修复 AP 模式下先报 Scan failed、重试卡在“正在启动无线扫描”的问题。iwinfo 触发扫描时使用 AP 标志，LuCI 管理扫描代次及过期回调 | 旧 S1f 的 2.4/5 GHz 分别返回 36/74 条网络，约 4 秒。R132 包含修复，仍待本版双频 UI 复测 |
+| **信道分析** | 旧 S1f 两个频段的 LuCI 信道分析均能显示并结束，分别观察到 55/83 行 | 数量依赖周边环境。未承诺扫描对在线业务完全无扰动 |
+| **Web 升级与保留配置** | 适配板级检查、NAND/UBI 和配置备份流程。S1e 经适配脚本升至 S1f 后，network、wireless、system、dhcp、firewall 五项比对一致。R132 经 Web 升级启动成功 | 老接收端可能拒绝镜像或禁止保留配置。每次升级前另存备份，不能把某次启动成功等同于配置完整保留 |
+| **目录权限和镜像检查** | 固化 54 项目录权限为 0755，打包后再核对。R132 在实机 ROM 中通过 54/54。Actions 检查 factory UBI、sysupgrade 归档与关键文件 | 历史 R111 通过上传检查后重启失联，已停用。没有足够证据把原因完全归于权限 |
+| **可重建工程** | 本地 R135 用完整缓存离线重编成功。GitHub Actions Run #6 完成编译、双镜像结构校验、上传及下载复核 | 临时签名、正式发布和实机兼容分别验收。不同构建的哈希可能不同 |
+
+### 目前存在的问题和测试建议
+
+1. **新实机反馈**　项目维护者已确认使用 GitHub Actions 生成的 sysupgrade 完成一次升级。该次 Run ID、镜像哈希、是否本地重签及是否保留配置尚未逐项核对，不能直接归为 Run #6 原包实刷。默认临时密钥产物只供验证，不建议直接刷机。
+2. **长期稳定性**　R132 的内存与 NSS 数据来自相隔 60.09 秒的两次快照，当时未见 OOM 或直接回收。24～48 小时长稳、更多客户端及双频繁忙场景仍需样本。旧 5.15 系统的结果不替代本版测试。
+3. **5 GHz 与 IPv6**　抽检时 5 GHz 已起 AP，但该分钟 RX 为 0、TX 仅 79 B。欢迎反馈实际双向业务表现。IPv6 缺少可确认的加速流量样本，不能据此判失效。
+4. **浏览器与旧配置**　历史上出现过 LuCI 视图加载停滞，干净会话和禁缓存刷新后未复现。升级后如遇异常，先用新浏览器会话核实，再检查旧配置是否覆盖新版页面或库。
+5. **旧版 QSDK 依赖**　固定 feeds 与工具链。未验证最新 feeds、任意第三方插件或其他内核模块的兼容性。自选插件可能增加内存、镜像尺寸和依赖数量。缺少可靠恢复通道时，建议只参与编译与离线校验。
+
+### 选择测试方式
+
+| 你的目标 | 入口 | 通过标准 |
+|---|---|---|
+| 只想确认能否编译 | Actions 或下方本地构建 | 两类镜像生成，校验脚本通过，摘要与当前构建相符 |
+| 测试已有系统的 Web 升级 | 仅使用已确认兼容且受当前设备信任的 `*-nand-sysupgrade.bin` | 启动后确认管理地址、配置、双频连接、扫描和信道分析；不要强制绕过检查 |
+| 初装或恢复 | 仅使用与引导及卷布局匹配的 `*-nand-factory.ubi` | 事先核实恢复方式。项目 R117 恢复包曾在本机成功，不能推广到每个 Actions factory |
+
+反馈时请写明板型、引导和分区、原版本、目标 Run ID、镜像 SHA256、是否重签/保留配置、启动结果及运行时长。内存请分别给出 MemFree、MemAvailable 和 uptime。无线请分频段记录能否连接、首次及再次扫描、信道分析是否结束。NSS 请给出自然业务期间计数增量。无需提供密钥、个人配置、备份、客户端名单或原始日志。
+
+### 构建验证记录
+
+
+下表的构建验收记录截至 R8-137（2026-12-23）。R8-138 增加本地入口和后续用户反馈。
 
 | 环节 | 已验证结果 | 适用范围 |
 |---|---|---|
@@ -32,12 +55,6 @@
 | [Actions Run #6](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51315252712) | **通过**。云端编译、双镜像结构校验、Artifact 上传与下载复核均成功 | 临时密钥构建，未正式签名、未实机刷写 |
 
 **GitHub Actions 流水线验收通过。** Run #6 在同一次运行中完成了全部 12 个步骤，前五轮已知故障均未再阻断构建。下载复核确认两份镜像与本次构建记录一致。Run #6 的 Web 包与 R132 的完整 SHA256 不同，不能沿用 R132 的实机验收结论。
-
-### 实机数据如何理解
-
-- 用户观察到启动后界面空闲约 60 M。R134 两次只读快照中，`MemFree` 约 54.7 MiB，`MemAvailable` 约 48.8 MiB。两个字段含义不同。R135 根据 uptime 复核，采样间隔为 60.09 秒。
-- 同一窗口内 NSS IPv4 special 收发计数各增加 1,117 包，说明 IPv4 加速路径有业务活动。该记录不代表所有流量均被加速。IPv6 加速与 5 GHz 双向业务还需要相应流量样本。
-- 旧 S1f 已完成双频扫描、信道分析和保留配置升级路径验证。R132 尚需单独复测这些功能及 24～48 小时稳定性。
 
 ## 二、分析依据
 
@@ -136,7 +153,54 @@ Run #5 的 factory 为 19,136,512 B，SHA256 为 `c25253780be36c81a59642b1a083e5
 
 ## 三、建议/方案
 
-### 1. 运行 Actions 并下载结果
+<a id="local-build"></a>
+
+### 1. 在 Linux 上从源码编译
+
+推荐使用 Ubuntu 22.04 x86_64、普通用户和区分大小写的本地文件系统，目录名不含空格。建议预留 25 GiB 以上可用磁盘。首次构建需要联网。以下只摘取[工作流](.github/workflows/build-firmware.yml)中 Prepare Ubuntu 22.04 build environment 步骤的软件包安装部分，不包含 CI 的磁盘清理、时区改动或密钥处理操作：
+
+```bash
+sudo -E apt-get -qq update
+sudo -E apt-get install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+  bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk gettext gcc-multilib \
+  g++-multilib git gnutls-dev gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 libelf-dev \
+  libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses5-dev libncursesw5 \
+  libncursesw5-dev libpython3-dev libreadline-dev libssl-dev libtool lld llvm lrzsz mkisofs msmtp \
+  nano ninja-build p7zip p7zip-full patch pkgconf python2.7 python3 python3-pip python3-ply \
+  python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig \
+  texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev
+```
+
+**默认配置**　从仓库根目录执行。先运行环境检查，再用一条命令完成准备、下载、编译和校验。
+
+```bash
+git clone --branch main https://github.com/wenguanglee/RAX3000QY-S1f-FINAL.git
+cd RAX3000QY-S1f-FINAL
+make check
+JOBS=4 ./build.sh
+```
+
+**分步构建或选择插件**　以下是另一种入口。复现默认版本时跳过 menuconfig。保留原目标、内核与无线驱动组合。
+
+```bash
+make setup
+# 可选。修改前把原始配置备份到仓库外
+# cp source/.config ../rax3000qy-default.config
+# make menuconfig
+make download -j8
+make -j4
+# 已有产物时，可单独复验
+make verify
+```
+
+- `make check` 检查基础命令与输入文件，不替代工具链的完整依赖检查。`make setup` 重建链接和目录，不覆盖个人 .config。发现链接冲突应先调查，不要直接重置源码。
+- `make download` 获取两份固定归档及公开依赖。若已在本地准备两份归档，可先执行 `export R138_BUNDLE_DIR=/absolute/path/to/bundles`。仅有两份归档仍可能需要联网。
+- `make -j4` 自动先准备并核对下载，再编译并验收，已匹配的缓存会复用。排错可用 `make -j1 V=s`。不要并行启动多个独立构建。
+- 根目录 Makefile 调用 `source/` 下的 OpenWrt 构建系统。不要在固定源码上运行 `feeds update -a`、重新安装所有 feeds 或重复打补丁。自定义配置仍须通过基线检查，新增依赖或改变镜像布局后需单独适配，不应跳过校验。
+- 输出在 `source/bin/targets/ipq50xx/arm/`。验收成功后请记录镜像哈希和提交号。默认本地构建不导入项目正式密钥。不得向仓库提交生成的密钥、缓存、日志、固件或个人配置。
+
+
+### 2. 运行 Actions 并下载结果
 
 1. 使用有仓库写权限的账号进入 [Actions → build-firmware.yml](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/workflows/build-firmware.yml)。当前配置为 `workflow_dispatch`、`ubuntu-22.04`、超时 180 分钟。
 2. 选择 **Run workflow**，指定 `main`，确认分支后启动。记录 Run ID 和完整提交 SHA。没有按钮时先核对仓库权限、Actions 开关和默认分支上的工作流定义。
@@ -164,19 +228,19 @@ find . -type f \( -name '*-nand-factory.ubi' -o -name '*-nand-sysupgrade.bin' \)
 
 如果只看到编译成功却没有 `FIRMWARE_VERIFY_OK`，请先看校验步骤的首个错误。若已验证但没有可下载文件，再检查上传步骤、保留期限和访问权限。GitHub 操作参考 [手动触发工作流](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) 和 [下载工作流产物](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)。
 
-### 2. 签名与刷机边界
+### 3. 签名与刷机边界
 
 | 模式 | 处理方式 |
 |---|---|
-| `SIGNATURE_MODE=ephemeral-build-key` | 默认验证模式。产物不得直接刷机。拟发布版本移交维护方的 .85 本地主机，按项目流程核验载荷、正式签名并验证信任链 |
-| `SIGNATURE_MODE=official-secret` | 现有工作流保留 `KEY_BUILD`、`KEY_BUILD_PUB`、`KEY_BUILD_UCERT` 接口及 `Remove injected signing keys` 清理步骤。常规云端复现无需配置。项目正式签名安排在 .85 本地 |
+| `SIGNATURE_MODE=ephemeral-build-key` | 默认验证模式。产物不得直接刷机。拟发布版本移交维护方的本地签名主机，按项目流程核验载荷、正式签名并验证信任链 |
+| `SIGNATURE_MODE=official-secret` | 现有工作流保留 `KEY_BUILD`、`KEY_BUILD_PUB`、`KEY_BUILD_UCERT` 接口及 `Remove injected signing keys` 清理步骤。常规云端复现无需配置。项目正式签名安排在维护方本地 |
 
 - 正式发布前须核对最终包的 SHA256、板级标识、兼容版本、目标设备信任链和实际接收端升级脚本。临时密钥重编还可能改变 rootfs 内的信任材料，不能仅替换外层签名就判定可用。
 - `sysupgrade.bin` 用于适配的系统升级流程。`factory.ubi` 用于匹配引导与分区布局的初装或恢复，两者不可互换。Web 包验签也不能证明 factory 适合某台设备。
 - 在已确认兼容的环境中维护设备，先独立备份配置并确认恢复通道。遇到镜像检查失败或不允许保留配置时停止，不强制跳过，不拆包直写 MTD。
 - 不把私钥、口令、Cookie、访问令牌、真实配置、用户备份、原始日志或固件镜像提交到 Git 仓库或 ChatGPT。反馈问题只提供脱敏首错、Run ID、提交号、文件大小、哈希、签名模式与校验结果。
 
-### 3. 工作流最小改进建议
+### 4. 工作流最小改进建议
 
 Run #6 已提供构建信息、双镜像校验清单和临时签名提示。以下是后续维护建议，部分检查仍需补强。优先放在现有步骤内，无需改变内核、无线参数或固件功能。
 
@@ -189,8 +253,9 @@ Run #6 已提供构建信息、双镜像校验清单和临时签名提示。以�
 | 校验脚本回归 | 固定普通文件、符号链接、字符设备 `5,  1` 和不同空格的样例。加入缺失 console、设备号错误、目录 0700、损坏镜像等反例 | 正例必须通过，反例必须拒绝。明确检查 dev/console 类型和设备号 5:1 |
 | 上传前及任务结束 | 将提交 SHA、Run ID、签名模式、双镜像长度与 SHA256、校验结果写入摘要。临时密钥产物显著标注禁止刷机。仅上传允许的文件，签名材料清理覆盖失败和取消路径 | 签名输入不完整、模式不明或校验失败时，不上传为验收通过的产物 |
 
-### 4. 维护者待办
+### 5. 维护者待办
 
+- [ ] 对照本次用户升级的原始包哈希与对应 Actions 记录，确认版本、签名和配置保留范围。
 - [x] Run #6 已回填运行链接、源码提交、双镜像摘要与 Artifact 下载复核结果。
 - [ ] 对 Run #6 与 R132 进行分层差异比对。完整 Web 包已确认字节不同，仍需定位载荷、权限、构建元数据、证书和签名各自的差异。
 - [ ] 在 R132 上观察 24～48 小时日常负载，记录重启、内存、OOM、无线错误和采样缺口。

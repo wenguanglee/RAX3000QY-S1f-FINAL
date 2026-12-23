@@ -55,20 +55,8 @@ jobs:
           echo "db7c9cdb6b6ffb4932fbcc56fd1b6c9f57e281d57f610148b292428daee15584  source/files/lib/upgrade/platform.sh" | sha256sum -c -
           echo "9292c0ea7cb76186ad74fd9457bea5d57ab03b221df80e73d1afb9aab2262bbe  source/files/lib/upgrade/nand.sh" | sha256sum -c -
           echo "5ed186ff7740655597ccbbbedc1e8e111ca4565c1565a416a274c8cb94aa91b7  source/package/network/utils/iwinfo/patches/901-s1f-scan.patch" | sha256sum -c -
-          test "$(wc -l < dirs.txt)" -eq 54
-          while read -r d; do
-            mkdir -p "source/files/$d"
-            chmod 0755 "source/files/$d"
-          done < dirs.txt
           grep -q 'getScanListFull' source/feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
-          tr -d '\r' < feeds_links.txt > feeds_links.lf.txt
-          while IFS=$'\t' read -r link target; do
-            mkdir -p "source/package/feeds/$(dirname "$link")"
-            rm -rf "source/package/feeds/$link"
-            ln -s "$target" "source/package/feeds/$link"
-          done < feeds_links.lf.txt
-          test -L source/package/feeds/luci/luci-base
-          echo "FEEDS_LINKS_RESTORED $(wc -l < feeds_links.txt)"
+          make setup
           echo "PINNED_INPUTS_OK"
 
       - name: Fetch offline dependencies (130 files, dl.json)
