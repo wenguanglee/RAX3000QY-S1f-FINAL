@@ -78,7 +78,7 @@ def check_sysupgrade(path):
                                           env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}, text=True)
     rows = {}
     for line in listing.splitlines():
-        m = re.match(r"^([dlcbps-]\S{9})\s+(\S+)\s+(\d+)\s+\d{4}-\d\d-\d\d\s+\d\d:\d\d(?::\d\d)?\s+squashfs-root(?:/(.*))?$", line)
+        m = re.match(r"^([dlcbps-]\S{9})\s+(\S+)\s+(\d+(?:,\s*\d+)?)\s+\d{4}-\d\d-\d\d\s+\d\d:\d\d(?::\d\d)?\s+squashfs-root(?:/(.*))?$", line)
         if m:
             rows[m.group(4) or "."] = m.group(1)
     need("dev/console" in rows, "dev/console missing")
