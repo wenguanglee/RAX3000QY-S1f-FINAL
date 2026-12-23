@@ -22,16 +22,16 @@
 
 ### 当前进度
 
-验收记录截至 R8-136（2026-12-23）。下表分别记录实机、离线重编和云端流水线的结果。
+验收记录截至 R8-137（2026-12-23）。下表分别记录实机、离线重编和云端流水线的结果。
 
 | 环节 | 已验证结果 | 适用范围 |
 |---|---|---|
 | R132 实机与 R134 抽检 | 用户通过 Web 升级后启动成功。7 个关键文件在 ROM 与运行层均匹配，54 个目标目录均为 0755 | 仅对应下列 R132 哈希 |
 | R135 本地离线重编 | 使用临时测试密钥，从干净源码副本构建成功，出现 `CLEAN_BUILD_54_PASS_NO_FLASH` | 源码可重编，实验镜像未刷机 |
 | Actions Run #5 | 编译步骤成功，已生成 factory 和 sysupgrade，后续校验器误报字符设备缺失 | 该次运行未通过全部验收 |
-| Actions Run #6 | [查看运行结果](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51315252712) | R8-136 记录时仍在运行，最终校验及 Artifact 上传待确认 |
+| [Actions Run #6](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51315252712) | **通过**。云端编译、双镜像结构校验、Artifact 上传与下载复核均成功 | 临时密钥构建，未正式签名、未实机刷写 |
 
-**五个已知故障均有针对性修复。** 前四项已在后续云端运行中越过原失败位置。第五项已在本地参考镜像上回归通过。只有同一次云端运行完成依赖核对、双镜像校验和上传，且下载后摘要相符，才能把整条流水线记为通过。
+**GitHub Actions 流水线验收通过。** Run #6 在同一次运行中完成了全部 12 个步骤，前五轮已知故障均未再阻断构建。下载复核确认两份镜像与本次构建记录一致。Run #6 的 Web 包与 R132 的完整 SHA256 不同，不能沿用 R132 的实机验收结论。
 
 ### 实机数据如何理解
 
@@ -92,19 +92,45 @@ DL_TOTAL 130 OK 130 MISSING 0 BAD 0
 | [#2](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51290637073) | `head -n 1` 提前关闭 tar 输出，在 pipefail 下报写入失败 | [285ff7c6](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/commit/285ff7c6) 改用 `sed -n '1p'`，读取到流结束 | 后续归档处理通过，保留 pipefail |
 | [#3](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51291837530) | 已有 107 项匹配，缺 23 项，无错误哈希 | [77b6d012](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/commit/77b6d012) 增加独立补充归档 | #4 起 130 项均匹配 |
 | [#4](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51297247680) | Windows 导出丢失 feeds 链接，luci-base 的宿主构建未注册，default-settings 找不到 po2lmo | [3b16a543](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/commit/3b16a543) 和 [c4ccabde](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/commit/c4ccabde) 处理 CRLF、重建链接并检查 luci-base | 恢复 1,826 条，#5 两种镜像均编译完成 |
-| [#5](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51305455618) | 校验器只接受数字大小，跳过字符设备的主次设备号，误报 `dev/console missing` | [97228a9f](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/commit/97228a9f) 允许大小列匹配 `(\d+(?:,\s*\d+)?)` | 本地参考包通过双格式及 54 项目录校验。云端结果待复核 |
+| [#5](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51305455618) | 校验器只接受数字大小，跳过字符设备的主次设备号，误报 `dev/console missing` | [97228a9f](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/commit/97228a9f) 允许大小列匹配 `(\d+(?:,\s*\d+)?)` | 本地参考包回归通过，Run #6 云端双镜像及 54 项目录校验全部通过 |
+
+### Run #6 构建与下载复核
+
+| 项目 | 验收记录 |
+|---|---|
+| 运行 | [#6 · 51315252712](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51315252712)，`workflow_dispatch`，`completed / success` |
+| 源码 HEAD_SHA | [`97228a9f97675077bfd8498851366a9d4c72cbd5`](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/commit/97228a9f97675077bfd8498851366a9d4c72cbd5)。后续 README 提交 `94679eb0` 不属于此次构建 |
+| 时间（UTC） | 2026-12-23 10:58:29 至 11:52:36，共 54 分 07 秒 |
+| 输入 | `PINNED_INPUTS_OK`，恢复 1,826 条 feeds 链接，130 项依赖全部匹配，无缺失或哈希错误 |
+| 镜像 | `FACTORY_UBI_OK`、`SYSUPGRADE_TAR_OK`、`FIRMWARE_VERIFY_OK`。Web 包中 kernel 为 3,477,340 B，root 为 14,668,800 B |
+| 目录权限 | `DIR_MODE_CHECK total 54 ok 54 bad 0` |
+| 签名 | `SIGNATURE_MODE=ephemeral-build-key`，已完成清理步骤，**不可直接刷机** |
+| Artifact | [RAX3000QY-S1f-firmware-6](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/runs/51315252712/artifacts/17659207272)，ID `17659207272`，36,260,241 B。复核时可下载，保留期 14 天 |
+
+已下载 ZIP 的 SHA256 为 `ebf92f52aa26c4ba48440f9bf49fd0e485b791d4ce70b7fe22044f3afe28d94b`。解压后共 4 个文件。两份镜像的摘要与 `FIRMWARE_SHA256SUMS` 和 Run #6 日志一致。`BUILD_INFO.txt` 记录的源码提交、运行编号和临时签名模式也与该次运行相符。
+
+| 条目 | 字节数 | SHA256 |
+|---|---:|---|
+| `source/bin/targets/ipq50xx/arm/immortalwrt-ipq50xx-arm-cmcc_rax3000q-squashfs-nand-factory.ubi` | 19,136,512 | `b90c71e46e97290c73322477e50ed4f3b040df1af17c1ab8912ae8af417d3386` |
+| `source/bin/targets/ipq50xx/arm/immortalwrt-ipq50xx-arm-cmcc_rax3000q-squashfs-nand-sysupgrade.bin` | 18,156,332 | `035ea2436a97a5670a3c5abf5192407d900b44fa88270160e609c3e02317ecf9` |
+| `BUILD_INFO.txt` | 285 | `952f61e25bfc9778f41095d65ca46b1eacb22879830e5ee6a92ab590a3a8417b` |
+| `FIRMWARE_SHA256SUMS` | 263 | `49bb9231563f646e8043980fb203465ea87e2084fff2dbc77f1e4c11da8a785e` |
+
+以上摘要只适用于 Run #6。归档过期后仍可用这些记录核对已保存的副本。新构建应使用各自的提交号和校验清单。
 
 ### 为什么不能只看文件名、大小或版本号
 
-以下三个 Web 包均为 **18,156,332 B**。Run #5 与 R132 的完整哈希已经不同。后续运行是否与 R132 相同，必须逐次比较。R111 与 R132 还共用版本字符串。
+以下四个 Web 包均为 **18,156,332 B**，但完整哈希各不相同。R111 与 R132 还共用版本字符串。
+
 
 ```text
 R132     ee70eb49dbf5a7bb6f6d46b266f284748d9143c38485bad616d1d40131ba9087
+Run #6   035ea2436a97a5670a3c5abf5192407d900b44fa88270160e609c3e02317ecf9
 Run #5   dc68a5e9653cb6640f2bc0eff312f912d9b683fb19d7191efea263aee6643da8
 R111     d89350d44ec4b7166a8c90b746695a563fa75263e5af58c5df097f2108e7dcd3
 ```
 
-Run #5 的 factory 为 19,136,512 B，SHA256 为 `c25253780be36c81a59642b1a083e5ea70c2a472570aa6cfa25497c6b25ef4fe`。同次 Web 包的 kernel 为 3,476,124 B，root 为 14,668,800 B。比较差异时应分开核对内核、根文件系统、元数据、证书及签名，不能假定全部差异来自密钥。
+Run #5 的 factory 为 19,136,512 B，SHA256 为 `c25253780be36c81a59642b1a083e5ea70c2a472570aa6cfa25497c6b25ef4fe`。同次 Web 包的 kernel 为 3,476,124 B，root 为 14,668,800 B。两轮 factory 等长但哈希不同，Web 包中的 kernel 长度也相差 1,216 B。应分层核对内核、根文件系统内容与权限、构建元数据、证书和签名，不能假定全部差异来自密钥。
 
 **R111 仅保留为历史故障样本，禁止刷写。** 它曾在上传通过后重启失联。R132 所用载荷修正了 54 个目录的权限，实机启动成功。现有证据仍不足以确认目录权限是 R111 失联的唯一原因。
 
@@ -116,7 +142,7 @@ Run #5 的 factory 为 19,136,512 B，SHA256 为 `c25253780be36c81a59642b1a083e5
 2. 选择 **Run workflow**，指定 `main`，确认分支后启动。记录 Run ID 和完整提交 SHA。没有按钮时先核对仓库权限、Actions 开关和默认分支上的工作流定义。
 3. 依次检查输入、依赖、编译、校验和上传步骤。以下是复核时应寻找的关键标记，分布在不同步骤中。
 4. 打开该次运行的 **Summary → Artifacts**，下载并解压产物。当前保留期为 **14 天**。Release 中的两个依赖包不含本次编译结果。
-5. 在解压目录计算镜像 SHA256，与该次运行输出或配套校验清单比较。若没有可核对的摘要，记为待核验。记录签名模式和校验步骤结果。
+5. 在解压后的根目录检查 `BUILD_INFO.txt`，确认源码提交、运行编号和签名模式，再按清单核验两个镜像。对照同次运行日志，缺少独立摘要时记为待核验。
 
 ```text
 PINNED_INPUTS_OK
@@ -129,7 +155,10 @@ FIRMWARE_VERIFY_OK
 ```
 
 ```bash
-# Linux，在解压目录只读计算镜像摘要
+# Linux，在解压后的根目录执行，两个镜像均应显示 OK
+cat BUILD_INFO.txt
+sha256sum -c FIRMWARE_SHA256SUMS
+# 另行打印完整哈希，与对应运行日志比较
 find . -type f \( -name '*-nand-factory.ubi' -o -name '*-nand-sysupgrade.bin' \) -exec sha256sum {} +
 ```
 
@@ -149,7 +178,7 @@ find . -type f \( -name '*-nand-factory.ubi' -o -name '*-nand-sysupgrade.bin' \)
 
 ### 3. 工作流最小改进建议
 
-以下是建议新增或强化的检查，尚未计入上面的通过结论。优先放在现有步骤内，无需改变内核、无线参数或固件功能。
+Run #6 已提供构建信息、双镜像校验清单和临时签名提示。以下是后续维护建议，部分检查仍需补强。优先放在现有步骤内，无需改变内核、无线参数或固件功能。
 
 | 放置位置 | 最小改动 | 失败判据 |
 |---|---|---|
@@ -162,8 +191,8 @@ find . -type f \( -name '*-nand-factory.ubi' -o -name '*-nand-sysupgrade.bin' \)
 
 ### 4. 维护者待办
 
-- [ ] 回填 Run #6 或后续成功运行的链接、提交 SHA、双镜像哈希和 Artifact 下载复核结果。若失败，保留第一个实际错误。
-- [ ] 对成功运行的 sysupgrade 与 R132 逐字节比较，差异按载荷、文件权限、构建元数据与签名分层记录。
+- [x] Run #6 已回填运行链接、源码提交、双镜像摘要与 Artifact 下载复核结果。
+- [ ] 对 Run #6 与 R132 进行分层差异比对。完整 Web 包已确认字节不同，仍需定位载荷、权限、构建元数据、证书和签名各自的差异。
 - [ ] 在 R132 上观察 24～48 小时日常负载，记录重启、内存、OOM、无线错误和采样缺口。
 - [ ] 复测两频段扫描及信道分析。下次有实际升级需求时，比较升级前后 network、wireless、system、dhcp、firewall 五项配置，只记录匹配结果。
 - [ ] R111 失联根因保留为未确认，依据新增证据再判断，不以重复刷写故障包验证。
