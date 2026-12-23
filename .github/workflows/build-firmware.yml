@@ -72,20 +72,18 @@ jobs:
             AUTH=()
             if [ -n "$DL_BUNDLE_TOKEN" ]; then AUTH=(-H "Authorization: Bearer $DL_BUNDLE_TOKEN"); fi
             curl -fL --retry 3 "${AUTH[@]}" "$DL_BUNDLE_URL" -o dl-bundle.tar.gz
-            tar -xzf dl-bundle.tar.gz -C source/dl --strip-components=1
-            rm -f dl-bundle.tar.gz
           else
-            echo "DL_BUNDLE_URL not set: trying public sources plus known QSDK mirrors"
-            if [ ! -f source/dl/backports-20210222-5.4-qsdk-11.5.0.5.tar.xz ]; then
-              curl -fL --retry 3 "https://www.dropbox.com/scl/fi/9ts30p2csnlb9imaf8k68/backports-20210222-5.4-qsdk-11.5.0.5.tar.xz?rlkey=sntbyfjgg86gu2uoocgb9ggp1&st=7w81hl56&dl=1" \
-                -o source/dl/backports-20210222-5.4-qsdk-11.5.0.5.tar.xz || true
-            fi
-            if [ ! -f source/dl/linux-5.4-qsdk-11.5.0.5.tar.xz ]; then
-              curl -fL --retry 3 "https://www.dropbox.com/scl/fi/gu7ge6jmefn72ttuop1zs/linux-5.4-qsdk-11.5.0.5.tar.xz?rlkey=tdpq0ye35x290frbh7i8uqrm8&st=jjvegqrr&dl=1" \
-                -o source/dl/linux-5.4-qsdk-11.5.0.5.tar.xz || true
-            fi
-            make -C source download -j8 || true
+            echo "Using bundled 10 QSDK dependencies from repository Release dl-qsdk-10"
+            curl -fL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/dl-qsdk-10/qsdk-dl-bundle.tar.gz" \
+              -o dl-bundle.tar.gz
           fi
+          FIRST=$(tar -tzf dl-bundle.tar.gz | head -n 1)
+          case "$FIRST" in
+            dl/*) tar -xzf dl-bundle.tar.gz -C source ;;
+            *) tar -xzf dl-bundle.tar.gz -C source/dl ;;
+          esac
+          rm -f dl-bundle.tar.gz
+          make -C source download -j8 || true
           python3 scripts/verify_dl.py
 
       - name: Optional official signing key injection

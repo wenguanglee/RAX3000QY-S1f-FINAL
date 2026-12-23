@@ -9,7 +9,9 @@
 
 ## 依赖前提（必须先看）
 
-仓库按隐私与体积边界排除了 `source/dl/`（614 MiB / 130 个依赖）。`dl.json` 保存逐项 SHA256，但未保存下载 URL。其中公开源与两条已知 Dropbox 链接可覆盖大部分依赖，**以下 10 个 QSDK 私有/受限包没有可靠的公网下载地址**，未托管时 `scripts/verify_dl.py` 会明确列出缺失并终止构建：
+仓库按隐私与体积边界排除了 `source/dl/`（130 个依赖 / 612.8 MiB）。`dl.json` 保存逐项 SHA256，但未保存下载 URL。为解决构建阻塞，10 个 QSDK 私有/受限包已单独打包上传为本仓库 Release 附件 `dl-qsdk-10` / `qsdk-dl-bundle.tar.gz`（333,469,675 B，SHA256 `3e7419c16fc59094b26a3723ba04a3ae15ad0fef488833ffcbc307927e65c658`），工作流默认自动下载并解压这 10 个文件，其余 120 个由 `make download -j8` 从公开源获取，最后按 `dl.json` 逐项校验 130 项 SHA256。
+
+该 Release 附件包含的 10 个 QSDK 私有/受限包为：
 
 - `ath-kernel-2021-02-22-b157d227.tar.xz`
 - `ath11k-firmware-2.7.0.1.tar.xz`
@@ -22,9 +24,9 @@
 - `qca-nss-fw-12.0.r1.tar.xz`
 - `qca-ssdk-NHSS.QSDK.11.5.0.5.tar.xz`
 
-### 推荐做法：提供 DL_BUNDLE
+### 覆盖默认依赖源（可选）
 
-在 `.85`（Ubuntu / Debian 系）上从已校验的离线依赖目录生成自包含依赖包（`dl.json` 为 JSON 格式的 SHA256 清单，可用 `scripts/verify_dl.py` 同款逻辑逐项复核）：
+若希望改为离线全量依赖（避免 120 个公开源站变动），可在 `.85`（Ubuntu / Debian 系）上打包全部 130 个依赖：
 
 ```bash
 cd /DATA/Downloads/RAX3000QY/RAX3000QY-FINAL/source
@@ -32,9 +34,9 @@ tar -czf dl-bundle.tar.gz dl
 sha256sum dl-bundle.tar.gz
 ```
 
-将 `dl-bundle.tar.gz` 托管到你控制的下载地址（私有对象存储、私有仓库 Release 等），然后在GitHub 仓库 Settings → Secrets and variables → Actions 中设置：
+将 `dl-bundle.tar.gz` 托管到你控制的地址（私有对象存储或私有 Release），然后在 GitHub 仓库 Settings → Secrets and variables → Actions 中设置：
 
-- `DL_BUNDLE_URL`：该压缩包的直链
+- `DL_BUNDLE_URL`：该压缩包的直链（设置后替代默认 Release 附件）
 - `DL_BUNDLE_TOKEN`（可选）：Bearer 令牌；公开直链可留空
 
 工作流会下载、解压并按 `dl.json` 逐项校验 130 个 SHA256，缺项或哈希不符即失败退出。
@@ -70,4 +72,4 @@ git commit -m "Remove GitHub Actions firmware build"
 git push origin main
 ```
 
-如曾配置 Secrets，在 Settings → Secrets and variables → Actions 中逐项删除 `DL_BUNDLE_URL`、`DL_BUNDLE_TOKEN`、`KEY_BUILD`、`KEY_BUILD_PUB`、`KEY_BUILD_UCERT`。历史工件可在 Actions Run 页面删除或等待 14 天自动过期；原有源码与 `RELEASE.md` 不受影响。
+如不再希望公开分发 QSDK 依赖，在 Releases 中删除 `dl-qsdk-10` 及其附件 `qsdk-dl-bundle.tar.gz`；如曾配置 Secrets，在 Settings → Secrets and variables → Actions 中逐项删除 `DL_BUNDLE_URL`、`DL_BUNDLE_TOKEN`、`KEY_BUILD`、`KEY_BUILD_PUB`、`KEY_BUILD_UCERT`。历史工件可在 Actions Run 页面删除或等待 14 天自动过期；原有源码与 `RELEASE.md` 不受影响。
