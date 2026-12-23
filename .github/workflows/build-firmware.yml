@@ -61,11 +61,12 @@ jobs:
             chmod 0755 "source/files/$d"
           done < dirs.txt
           grep -q 'getScanListFull' source/feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
+          tr -d '\r' < feeds_links.txt > feeds_links.lf.txt
           while IFS=$'\t' read -r link target; do
             mkdir -p "source/package/feeds/$(dirname "$link")"
             rm -rf "source/package/feeds/$link"
             ln -s "$target" "source/package/feeds/$link"
-          done < feeds_links.txt
+          done < feeds_links.lf.txt
           test -L source/package/feeds/luci/luci-base
           echo "FEEDS_LINKS_RESTORED $(wc -l < feeds_links.txt)"
           echo "PINNED_INPUTS_OK"
