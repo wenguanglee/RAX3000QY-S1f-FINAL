@@ -9,7 +9,12 @@
 
 ## 依赖前提（必须先看）
 
-仓库按隐私与体积边界排除了 `source/dl/`（130 个依赖 / 612.8 MiB）。`dl.json` 保存逐项 SHA256，但未保存下载 URL。为解决构建阻塞，10 个 QSDK 私有/受限包已单独打包上传为本仓库 Release 附件 `dl-qsdk-10` / `qsdk-dl-bundle.tar.gz`（333,469,675 B，SHA256 `3e7419c16fc59094b26a3723ba04a3ae15ad0fef488833ffcbc307927e65c658`），工作流默认自动下载并解压这 10 个文件，其余 120 个由 `make download -j8` 从公开源获取，最后按 `dl.json` 逐项校验 130 项 SHA256。
+仓库按隐私与体积边界排除了 `source/dl/`（130 个依赖 / 612.8 MiB）。`dl.json` 保存逐项 SHA256，但未保存下载 URL。为解决构建阻塞，Release `dl-qsdk-10` 提供两个离线附件：
+
+- `qsdk-dl-bundle.tar.gz`（333,469,675 B，SHA256 `3e7419c16fc59094b26a3723ba04a3ae15ad0fef488833ffcbc307927e65c658`）：10 个 QSDK 私有/受限包；
+- `dl-extra-23.tar.gz`（57,850,964 B，SHA256 `3ba3e26535bc09ca54f3d2ac9db5cb7a92eba7e291d65e97daea07d27a965fa5`）：`make download -j8` 未覆盖的 23 个依赖（多为 `.config` 未选中的包、git 协议 feeds 包或旧命名/旧格式文件）。
+
+工作流默认自动下载并解压这 33 个文件，其余 97 个由 `make download -j8` 从公开源获取，最后按 `dl.json` 逐项校验 130 项 SHA256。
 
 该 Release 附件包含的 10 个 QSDK 私有/受限包为：
 
