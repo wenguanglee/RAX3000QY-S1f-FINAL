@@ -16,6 +16,13 @@
 
 工作流默认自动下载并解压这 33 个文件，其余 97 个由 `make download -j8` 从公开源获取，最后按 `dl.json` 逐项校验 130 项 SHA256。
 
+### Windows 导出兼容性重建（第 4 步）
+
+仓库源码经 Windows 中转导出，Git 不跟踪空目录、且嗅探配置丢失了符号链接，因此工作流在编译前会自动重建：
+
+- `dirs.txt` 的 54 个 `source/files/` 空目录（`mkdir -p` + `chmod 0755`），用于覆盖 rootfs 目录权限；
+- `feeds_links.txt` 的 1826 条 `source/package/feeds/` 符号链接（重建后 `luci-base` 的 `HostBuild` 才会编译 `po2lmo` 等 host 工具）。
+
 该 Release 附件包含的 10 个 QSDK 私有/受限包为：
 
 - `ath-kernel-2021-02-22-b157d227.tar.xz`
