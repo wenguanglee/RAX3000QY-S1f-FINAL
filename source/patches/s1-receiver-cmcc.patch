@@ -1,0 +1,28 @@
+--- a/target/linux/ipq50xx/base-files/lib/upgrade/platform.sh
++++ b/target/linux/ipq50xx/base-files/lib/upgrade/platform.sh
+@@ -6,6 +6,14 @@
+ platform_check_image() {
+ 	local board=$(board_name)
+ 	case $board in
++		cmcc,rax3000q)
++			# S1: single mtd15 'rootfs' holds a UBI with kernel/rootfs/rootfs_data.
++			# Use the tree's audited NAND helper; never fall back to the raw
++			# 'image' partition (which does not exist on this board).
++			CI_UBIPART=rootfs
++			nand_do_platform_check "cmcc-rax3000q" "$1"
++			return $?
++			;;
+ 		redmi,ax3000|\
+ 		xiaomi,cr881x)
+ 			mi_dualboot_check_image "$1"
+@@ -21,6 +29,10 @@
+ platform_do_upgrade() {
+ 	local board=$(board_name)
+ 	case $board in
++		cmcc,rax3000q)
++			CI_UBIPART=rootfs
++			nand_do_upgrade "$1"
++			;;
+ 		redmi,ax3000|\
+ 		xiaomi,cr881x)
+ 			mi_dualboot_do_upgrade "$1"

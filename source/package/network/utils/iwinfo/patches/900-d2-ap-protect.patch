@@ -1,0 +1,50 @@
+--- a/iwinfo_nl80211.c
++++ b/iwinfo_nl80211.c
+@@ -1059,10 +1059,18 @@
+ 	struct nl80211_msg_conveyor *req;
+ 	FILE *sysfs;
+ 
++	snprintf(nif, sizeof(nif), "tmp.%s", ifname);
++
++	/* D2: refuse to create a temp interface if one of the same name already
++	 * exists (e.g. leftover from a prior aborted scan).  Reusing it here is
++	 * handled by the caller via the direct 'tmp.' path; creating a duplicate
++	 * would risk deleting a pre-existing interface later. */
++	if (if_nametoindex(nif) != 0)
++		return NULL;
++
+ 	req = nl80211_msg(ifname, NL80211_CMD_NEW_INTERFACE, 0);
+ 	if (req)
+ 	{
+-		snprintf(nif, sizeof(nif), "tmp.%s", ifname);
+ 
+ 		NLA_PUT_STRING(req->msg, NL80211_ATTR_IFNAME, nif);
+ 		NLA_PUT_U32(req->msg, NL80211_ATTR_IFTYPE, NL80211_IFTYPE_STATION);
+@@ -2817,6 +2825,7 @@
+ 	int rv, mode;
+ 
+ 	*len = 0;
++	rv = -1;
+ 
+ 	/* Got a radioX pseudo interface, find some interface on it or create one */
+ 	if (!strncmp(ifname, "radio", 5))
+@@ -2883,14 +2892,12 @@
+ 				iwinfo_ifdown(res);
+ 			}
+ 
+-			/* driver cannot create secondary interface, take down ap
+-			 * during scan */
+-			else if (iwinfo_ifdown(ifname) && iwinfo_ifup(res))
++			/* D2: never down/HUP an existing AP to make room for a scan.
++			 * If the temporary interface cannot be brought up, fail cleanly
++			 * with len=0 and remove only the interface we created above. */
++			else
+ 			{
+-				rv = nl80211_get_scanlist_nl(res, buf, len);
+-				iwinfo_ifdown(res);
+-				iwinfo_ifup(ifname);
+-				nl80211_hostapd_hup(ifname);
++				*len = 0;
+ 			}
+ 
+ 			nl80211_ifdel(res);

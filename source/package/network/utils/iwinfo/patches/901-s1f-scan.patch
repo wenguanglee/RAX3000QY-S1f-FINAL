@@ -1,0 +1,271 @@
+--- a/iwinfo_nl80211.c
++++ b/iwinfo_nl80211.c
+@@ -22,6 +22,9 @@
+  * Parts of this code are derived from the Linux iw utility.
+  */
+ 
++#include <poll.h>
++#include <time.h>
++#include <sys/socket.h>
+ #include <limits.h>
+ #include <glob.h>
+ #include <fnmatch.h>
+@@ -561,7 +564,7 @@
+ 	return NL_SKIP;
+ }
+ 
+-static int nl80211_subscribe(const char *family, const char *group)
++static int nl80211_subscribe(struct nl_sock *events, const char *family, const char *group)
+ {
+ 	struct nl80211_group_conveyor cv = { .name = group, .id = -ENOENT };
+ 	struct nl80211_msg_conveyor *req;
+@@ -576,7 +579,7 @@
+ 		if (err)
+ 			return err;
+ 
+-		return nl_socket_add_membership(nls->nl_sock, cv.id);
++		return cv.id <= 0 ? -ENOENT : nl_socket_add_membership(events, cv.id);
+ 
+ nla_put_failure:
+ 		nl80211_free(req);
+@@ -586,60 +589,87 @@
+ }
+ 
+ 
+-static int nl80211_wait_cb(struct nl_msg *msg, void *arg)
+-{
+-	struct nl80211_event_conveyor *cv = arg;
+-	struct genlmsghdr *gnlh = nlmsg_data(nlmsg_hdr(msg));
+-
+-	if (cv->wait[gnlh->cmd / 32] & (1 << (gnlh->cmd % 32)))
+-		cv->recv = gnlh->cmd;
+-
+-	return NL_SKIP;
+-}
+-
+-static int nl80211_wait_seq_check(struct nl_msg *msg, void *arg)
+-{
+-	return NL_OK;
+-}
+-
+-static int __nl80211_wait(const char *family, const char *group, ...)
+-{
+-	struct nl80211_event_conveyor cv = { };
+-	struct nl_cb *cb;
+-	int err = 0;
+-	int cmd;
+-	va_list ap;
+-
+-	if (nl80211_subscribe(family, group))
+-		return -ENOENT;
+-
+-	cb = nl_cb_alloc(NL_CB_DEFAULT);
+-
+- 	if (!cb)
+-		return -ENOMEM;
+-
+-	nl_cb_err(cb,                  NL_CB_CUSTOM, nl80211_msg_error,      &err);
+-	nl_cb_set(cb, NL_CB_SEQ_CHECK, NL_CB_CUSTOM, nl80211_wait_seq_check, NULL);
+-	nl_cb_set(cb, NL_CB_VALID,     NL_CB_CUSTOM, nl80211_wait_cb,        &cv );
+-
+-	va_start(ap, group);
+-
+-	for (cmd = va_arg(ap, int); cmd != 0; cmd = va_arg(ap, int))
+-		cv.wait[cmd / 32] |= (1 << (cmd % 32));
+-
+-	va_end(ap);
+-
+-	while (!cv.recv && !err)
+-		nl_recvmsgs(nls->nl_sock, cb);
+-
+-	nl_cb_put(cb);
+-
+-	return err;
+-}
+-
+-#define nl80211_wait(family, group, ...) \
+-	__nl80211_wait(family, group, __VA_ARGS__, 0)
+-
++/* Dedicated multicast socket. The request socket consumes its own ACKs. */
++static int scan_event(const struct nlmsghdr *h, int family, unsigned int idx)
++{
++	const struct genlmsghdr *g;
++	const unsigned char *p;
++	int left;
++	if (h->nlmsg_type != family || h->nlmsg_len < NLMSG_HDRLEN + GENL_HDRLEN)
++		return 0;
++	g = NLMSG_DATA(h);
++	if (g->cmd != NL80211_CMD_NEW_SCAN_RESULTS && g->cmd != NL80211_CMD_SCAN_ABORTED)
++		return 0;
++	p = (const unsigned char *)g + GENL_HDRLEN;
++	left = h->nlmsg_len - NLMSG_HDRLEN - GENL_HDRLEN;
++	while (left >= (int)sizeof(struct nlattr)) {
++		struct nlattr a;
++		unsigned int got;
++		int step;
++		memcpy(&a, p, sizeof(a));
++		if (a.nla_len < NLA_HDRLEN || a.nla_len > left)
++			return 0;
++		if (a.nla_type == NL80211_ATTR_IFINDEX && a.nla_len == NLA_HDRLEN + sizeof(got)) {
++			memcpy(&got, p + NLA_HDRLEN, sizeof(got));
++			if (got == idx)
++				return g->cmd == NL80211_CMD_SCAN_ABORTED ? -ECANCELED : 1;
++		}
++		step = NLA_ALIGN(a.nla_len);
++		if (step > left)
++			break;
++		left -= step;
++		p += step;
++	}
++	return 0;
++}
++
++static long long scan_ms(void)
++{
++	struct timespec ts;
++	if (clock_gettime(CLOCK_MONOTONIC, &ts))
++		return -1;
++	return ts.tv_sec * 1000LL + ts.tv_nsec / 1000000;
++}
++
++static int scan_wait(int fd, int family, unsigned int idx)
++{
++	struct pollfd f = { .fd = fd, .events = POLLIN };
++	long long start = scan_ms();
++	union { struct nlmsghdr align; unsigned char bytes[8192]; } buf;
++	if (fd < 0 || start < 0 || !idx)
++		return -EINVAL;
++	for (;;) {
++		struct sockaddr_nl from = { 0 };
++		socklen_t size = sizeof(from);
++		struct nlmsghdr *h;
++		long long now = scan_ms();
++		int n, rc;
++		if (now < start)
++			return -EIO;
++		if (now - start >= 8000)
++			return -ETIMEDOUT;
++		rc = poll(&f, 1, (int)(8000 - (now - start)));
++		if (rc < 0 && errno == EINTR)
++			continue;
++		if (!rc)
++			return -ETIMEDOUT;
++		if (rc < 0 || !(f.revents & POLLIN))
++			return -EIO;
++		n = recvfrom(fd, buf.bytes, sizeof(buf.bytes), MSG_DONTWAIT | MSG_TRUNC,
++		             (struct sockaddr *)&from, &size);
++		if (n < 0 && (errno == EINTR || errno == EAGAIN))
++			continue;
++		if (n <= 0 || n > (int)sizeof(buf.bytes))
++			return -EIO;
++		if (size != sizeof(from) || from.nl_family != AF_NETLINK || from.nl_pid)
++			continue;
++		for (h = (struct nlmsghdr *)buf.bytes; NLMSG_OK(h, n); h = NLMSG_NEXT(h, n)) {
++			rc = scan_event(h, family, idx);
++			if (rc)
++				return rc == 1 ? 0 : rc;
++		}
++	}
++}
+ 
+ static int nl80211_freq2channel(int freq)
+ {
+@@ -1075,7 +1105,8 @@
+ 		NLA_PUT_STRING(req->msg, NL80211_ATTR_IFNAME, nif);
+ 		NLA_PUT_U32(req->msg, NL80211_ATTR_IFTYPE, NL80211_IFTYPE_STATION);
+ 
+-		nl80211_send(req, NULL, NULL);
++		if (nl80211_send(req, NULL, NULL))
++			return NULL;
+ 
+ 		snprintf(path, sizeof(path) - 1,
+ 		         "/proc/sys/net/ipv6/conf/%s/disable_ipv6", nif);
+@@ -2586,27 +2617,46 @@
+ 	return NL_SKIP;
+ }
+ 
+-static int nl80211_get_scanlist_nl(const char *ifname, char *buf, int *len)
++static int nl80211_get_scanlist_nl(const char *ifname, char *buf, int *len, int ap)
+ {
+ 	struct nl80211_scanlist sl = { .e = (struct iwinfo_scanlist_entry *)buf };
+-
+-	if (nl80211_request(ifname, NL80211_CMD_TRIGGER_SCAN, 0, NULL, NULL))
++	struct nl_sock *events;
++	unsigned int idx;
++	int rc = -1;
++
++	*len = 0;
++	idx = if_nametoindex(strncmp(ifname, "mon.", 4) ? ifname : ifname + 4);
++	if (!idx || nl80211_init() < 0)
++		return -1;
++	events = nl_socket_alloc();
++	if (!events)
++		return -1;
++	if (genl_connect(events) || nl80211_subscribe(events, "nl80211", "scan"))
+ 		goto out;
+-
+-	if (nl80211_wait("nl80211", "scan",
+-	                 NL80211_CMD_NEW_SCAN_RESULTS, NL80211_CMD_SCAN_ABORTED))
++	if (ap) {
++        struct nl80211_msg_conveyor *req = nl80211_msg(ifname, NL80211_CMD_TRIGGER_SCAN, 0);
++        if (!req)
++            goto out;
++        if (nla_put_u32(req->msg, NL80211_ATTR_SCAN_FLAGS, NL80211_SCAN_FLAG_AP) < 0) {
++            nl80211_free(req);
++            goto out;
++        }
++        rc = nl80211_send(req, NULL, NULL);
++    } else {
++        rc = nl80211_request(ifname, NL80211_CMD_TRIGGER_SCAN, 0, NULL, NULL);
++    }
++	if (rc)
+ 		goto out;
+-
+-	if (nl80211_request(ifname, NL80211_CMD_GET_SCAN, NLM_F_DUMP,
+-	                    nl80211_get_scanlist_cb, &sl))
++	rc = scan_wait(nl_socket_get_fd(events), genl_family_get_id(nls->nl80211), idx);
++	if (rc)
+ 		goto out;
+-
+-	*len = sl.len * sizeof(struct iwinfo_scanlist_entry);
+-	return 0;
+-
++	rc = nl80211_request(ifname, NL80211_CMD_GET_SCAN, NLM_F_DUMP,
++	                     nl80211_get_scanlist_cb, &sl);
++	if (!rc)
++		*len = sl.len * sizeof(struct iwinfo_scanlist_entry);
+ out:
+-	*len = 0;
+-	return -1;
++	nl_socket_free(events);
++	return rc ? -1 : 0;
+ }
+ 
+ static int wpasupp_ssid_decode(const char *in, char *out, int outlen)
+@@ -2859,7 +2909,7 @@
+ 	          mode == IWINFO_OPMODE_MONITOR) &&
+ 	         iwinfo_ifup(ifname))
+ 	{
+-		return nl80211_get_scanlist_nl(ifname, buf, len);
++		return nl80211_get_scanlist_nl(ifname, buf, len, mode == IWINFO_OPMODE_MASTER);
+ 	}
+ 
+ 	/* AP scan */
+@@ -2871,7 +2921,7 @@
+ 			if (!iwinfo_ifup(ifname))
+ 				return -1;
+ 
+-			rv = nl80211_get_scanlist_nl(ifname, buf, len);
++			rv = nl80211_get_scanlist_nl(ifname, buf, len, 0);
+ 			iwinfo_ifdown(ifname);
+ 			return rv;
+ 		}
+@@ -2888,7 +2938,7 @@
+ 			 * additional interface and there's no need to tear down the ap */
+ 			if (iwinfo_ifup(res))
+ 			{
+-				rv = nl80211_get_scanlist_nl(res, buf, len);
++				rv = nl80211_get_scanlist_nl(res, buf, len, 0);
+ 				iwinfo_ifdown(res);
+ 			}
+ 

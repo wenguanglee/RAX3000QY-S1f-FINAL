@@ -1,0 +1,13 @@
+--- a/target/linux/ipq50xx/image/Makefile
++++ b/target/linux/ipq50xx/image/Makefile
+@@ -43,7 +43,9 @@
+   BLOCKSIZE := 128k
+   PAGESIZE := 2048
+   DEVICE_DTS_CONFIG := config@mp02.1
+-  IMAGES := nand-factory.ubi
++  # S1: inherit UbiFit's nand-factory.ubi + nand-sysupgrade.bin so the
++  # integrated firmware ships both a manual-migration factory and a matching
++  # sysupgrade package.  (Previous IMAGES := nand-factory.ubi override removed.)
+   DEVICE_PACKAGES := \
+ 	ath11k-firmware-ipq5018 \
+ 	ath11k-firmware-qcn6122 \

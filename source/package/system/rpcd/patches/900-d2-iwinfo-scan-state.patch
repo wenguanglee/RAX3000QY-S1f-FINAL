@@ -1,0 +1,40 @@
+--- a/iwinfo.c
++++ b/iwinfo.c
+@@ -454,7 +454,7 @@
+                 struct ubus_request_data *req, const char *method,
+                 struct blob_attr *msg)
+ {
+-	int i, rv, len;
++	int i, rv, len, scan_rv;
+ 	void *c, *d, *t;
+ 	char mac[18];
+ 	char res[IWINFO_BUFSIZE];
+@@ -469,7 +469,13 @@
+ 
+ 	c = blobmsg_open_array(&buf, "results");
+ 
+-	if (!iw->scanlist(ifname, res, &len) && (len > 0))
++	/* D1: call scanlist exactly once and preserve its return value so that a
++	 * driver/trigger failure is distinguishable from a legitimate empty list.
++	 * Initialize len to avoid a stale value on backends not setting it. */
++	len = 0;
++	scan_rv = iw->scanlist(ifname, res, &len);
++
++	if (!scan_rv && (len > 0))
+ 	{
+ 		for (i = 0; i < len; i += sizeof(struct iwinfo_scanlist_entry))
+ 		{
+@@ -516,6 +522,13 @@
+ 	}
+ 
+ 	blobmsg_close_array(&buf, c);
++
++	/* D1: keep UBUS_STATUS_OK and the results array for existing callers, but
++	 * expose an explicit state so the patched page can tell "no networks" from
++	 * "scan failed".  scanlist only reports generic failure, so no specific
++	 * reason is invented here. */
++	blobmsg_add_string(&buf, "scan_state",
++		scan_rv ? "error" : (len > 0 ? "ok" : "empty"));
+ 
+ 	ubus_send_reply(ctx, req, buf.head);
+ 
