@@ -80,7 +80,7 @@ jobs:
             curl -fL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/dl-qsdk-10/qsdk-dl-bundle.tar.gz" \
               -o dl-bundle.tar.gz
           fi
-          FIRST=$(tar -tzf dl-bundle.tar.gz | head -n 1)
+          FIRST=$(tar -tzf dl-bundle.tar.gz | sed -n '1p')
           case "$FIRST" in
             dl/*) tar -xzf dl-bundle.tar.gz -C source ;;
             *) tar -xzf dl-bundle.tar.gz -C source/dl ;;
