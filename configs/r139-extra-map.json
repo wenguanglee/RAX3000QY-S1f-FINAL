@@ -13,6 +13,7 @@
   "mqtt": [
     "c-ares-1.18.1.tar.gz",
     "cJSON-1.7.15.tar.gz",
+    "jansson-2.13.1.tar.bz2",
     "mosquitto-2.0.15.tar.gz"
   ],
   "paho": [],
