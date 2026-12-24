@@ -47,6 +47,7 @@ if mode=="plus":
     cfg=Path("source/.config").read_text()
     for g in json.loads(Path("configs/r139.json").read_text())["plus"]:
         needed.update(emap.get(g,[]))
+    needed.update(emap.get("plus",[]))
 elif mode=="packages":
     import os
     params=json.loads(Path("configs/r139.json").read_text())
