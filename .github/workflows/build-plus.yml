@@ -1,9 +1,6 @@
 name: B - WireGuard PBR SmartDNS
 on:
   workflow_dispatch:
-  push:
-    branches: [r8-139-profiles]
-    paths: [configs/r139-test-trigger.txt]
 permissions:
   contents: read
 concurrency:
@@ -33,14 +30,7 @@ jobs:
           make setup
           echo "PINNED_INPUTS_OK"
       - name: Build and verify plus
-        env:
-          R139_TRIGGER: ${{ github.event_name }}
-        run: |
-          if [ "$R139_TRIGGER" = push ]; then
-            want=$(cat configs/r139-test-trigger.txt)
-            [ "$want" = plus ] || { echo "R139_TEST_SKIP $want"; exit 0; }
-          fi
-          bash scripts/r139-build.sh plus
+        run: bash scripts/r139-build.sh plus
       - uses: actions/upload-artifact@v4
         with:
           name: RAX3000QY-plus-LAB-${{ github.run_id }}-${{ github.run_attempt }}
