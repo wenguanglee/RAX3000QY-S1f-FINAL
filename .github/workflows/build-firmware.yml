@@ -93,8 +93,8 @@ jobs:
             esac
           fi
           rm -f dl-bundle.tar.gz dl-extra.tar.gz
-          make -C source download -j8 || true
-          python3 scripts/verify_dl.py
+          bash scripts/r139-adapter.sh prefetch base
+          sha256sum -c configs/r139-base.sha256
 
       - name: Optional official signing key injection
         env:
