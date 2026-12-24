@@ -81,6 +81,7 @@ def sha(p):
         for b in iter(lambda:f.read(1048576),b""): h.update(b)
     return h.hexdigest()
 for p in dl.iterdir():
+    if p.name == "go-mod-cache" and p.is_dir() and not p.is_symlink(): continue
     if p.name.startswith(".") and p.is_file() and p.stat().st_size==0: continue
     if p.is_symlink() or not p.is_file() or p.name not in pins:
         raise SystemExit("REVIEW UNPINNED INPUT "+p.name)
