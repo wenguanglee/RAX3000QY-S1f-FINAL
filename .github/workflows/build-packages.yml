@@ -1,6 +1,9 @@
 name: C - Select IPK packages
 on:
   workflow_dispatch:
+  push:
+    branches: [r8-139-profiles]
+    paths: [configs/r139-test-trigger.txt]
     inputs:
       wireguard:
         description: "WireGuard + LuCI"
@@ -67,7 +70,17 @@ jobs:
           PICK_MQTT: ${{ inputs.mqtt }}
           PICK_PAHO: ${{ inputs.paho }}
           PICK_FRP: ${{ inputs.frp }}
-        run: bash scripts/r139-build.sh packages
+        env:
+          R139_TRIGGER: ${{ github.event_name }}
+        run: |
+          if [ "$R139_TRIGGER" = push ]; then
+            case "$(cat configs/r139-test-trigger.txt)" in
+              packages-all) for g in WIREGUARD PBR SMARTDNS PYTHON MQTT PAHO FRP; do export PICK_$g=true; done ;;
+              packages-mqtt) export PICK_MQTT=true ;;
+              *) echo "R139_TEST_SKIP"; exit 0 ;;
+            esac
+          fi
+          bash scripts/r139-build.sh packages
       - uses: actions/upload-artifact@v4
         with:
           name: RAX3000QY-packages-LAB-${{ github.run_id }}-${{ github.run_attempt }}
