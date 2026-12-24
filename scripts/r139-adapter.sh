@@ -21,10 +21,11 @@ prefetch)
   ;;
 lock)
   bash scripts/r138-stage.sh dl
-  python3 - "$mode" <<'PY'
+  python3 - "$mode" "$phase" <<'PY'
 import hashlib,json,sys
 from pathlib import Path
-mode=sys.argv[1]
+mode,phase=sys.argv[1:]
+if phase not in ("pre","post"): raise SystemExit("bad phase "+phase)
 base=json.loads(Path("dl.json").read_text())
 extra=json.loads(Path("configs/r139-extra.json").read_text())
 emap=json.loads(Path("configs/r139-extra-map.json").read_text())
@@ -59,14 +60,8 @@ for n in sorted(needed):
     p=dl/n
     if not p.is_file(): raise SystemExit("R139_EXTRA_MISSING "+n)
     if sha(p)!=extra[n]: raise SystemExit("R139_EXTRA_BAD_HASH "+n)
-if phase == "pre":
-    print("LOCK_OK",mode,"pre","base",len(base),"extra_present",len(extra),"extra_required",len(needed))
-else:
-        for n in sorted(needed):
-            p=dl/n
-            if not p.is_file(): raise SystemExit("R139_EXTRA_MISSING "+n)
-            if sha(p)!=extra[n]: raise SystemExit("R139_EXTRA_BAD_HASH "+n)
-        print("LOCK_OK",mode,"post","base",len(base),"extra_present",len(extra),"extra_required",len(needed))
+print("LOCK_OK",mode,phase,"base",len(base),"extra_present",
+      sum((dl/n).is_file() for n in extra),"extra_required",len(needed))
 PY
   ;;
 collect-images)
