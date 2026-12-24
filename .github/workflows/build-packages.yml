@@ -1,9 +1,6 @@
 name: C - Select IPK packages
 on:
   workflow_dispatch:
-  push:
-    branches: [r8-139-profiles]
-    paths: [configs/r139-test-trigger.txt]
     inputs:
       wireguard:
         description: "WireGuard + LuCI"
@@ -33,6 +30,9 @@ on:
         description: "FRP client"
         type: boolean
         default: false
+  push:
+    branches: [r8-139-profiles]
+    paths: [configs/r139-test-trigger.txt]
 permissions:
   contents: read
 concurrency:
@@ -70,7 +70,6 @@ jobs:
           PICK_MQTT: ${{ inputs.mqtt }}
           PICK_PAHO: ${{ inputs.paho }}
           PICK_FRP: ${{ inputs.frp }}
-        env:
           R139_TRIGGER: ${{ github.event_name }}
         run: |
           if [ "$R139_TRIGGER" = push ]; then

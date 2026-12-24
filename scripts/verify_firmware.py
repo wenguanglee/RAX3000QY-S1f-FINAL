@@ -14,8 +14,18 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "source" / "bin" / "targets" / "ipq50xx" / "arm"
 PEB = 131072
 LEB = 126976
-FACTORY_SIZE = 146 * PEB
-EXPECTED_VOLS = [(b"kernel", 28, 1, 0), (b"rootfs", 116, 1, 0), (b"rootfs_data", 9, 1, 1)]
+# Partition ceilings from the approved R132/R138 layout; lean profiles may be
+# smaller, but never larger than these volumes.
+MAX_KERNEL_LEB = 28
+MAX_ROOTFS_LEB = 116
+ROOTFS_DATA_LEB = 9
+# Factory UBI PEBs = kernel + rootfs + 2 layout PEBs (146 for R138).
+MAX_FACTORY_SIZE = (MAX_KERNEL_LEB + MAX_ROOTFS_LEB + 2) * PEB
+VOLUME_SPECS = [
+    (b"kernel", 1, 0, MAX_KERNEL_LEB),
+    (b"rootfs", 1, 0, MAX_ROOTFS_LEB),
+    (b"rootfs_data", 1, 1, ROOTFS_DATA_LEB),
+]
 
 
 def sha(b):
@@ -35,22 +45,31 @@ def find(suffix):
 
 def check_factory(path):
     b = path.read_bytes()
-    need(len(b) == FACTORY_SIZE, f"factory size {len(b)} != {FACTORY_SIZE}")
     need(b[0:4] == b"UBI#", "factory missing UBI header")
+    need(len(b) % PEB == 0, f"factory size {len(b)} is not a multiple of {PEB}")
+    need(2 * PEB < len(b) <= MAX_FACTORY_SIZE,
+         f"factory size {len(b)} outside (2,{MAX_FACTORY_SIZE}] PEB")
     tab = None
     for off in range(0, len(b), PEB):
         if struct.unpack_from(">I", b, off + 2056)[0] == 0x7FFFEFFF:
-            tab = b[off + 4096:off + 4096 + 172 * 128]
+            tab = b[off + 4096:off + 4096 + 172 * len(VOLUME_SPECS)]
             break
     need(tab is not None, "UBI volume table not found")
-    for i, (name, size, typ, autoresize) in enumerate(EXPECTED_VOLS):
+    lebs = []
+    for i, (name, typ, autoresize, max_leb) in enumerate(VOLUME_SPECS):
         t = tab[172 * i:172 * (i + 1)]
         got_name = t[16:144].split(b"\0")[0]
         need(got_name == name, f"vol {i} name {got_name!r} != {name!r}")
         need(t[12] == typ and t[144] == autoresize, f"vol {i} type/flags mismatch")
-        got_size = struct.unpack_from(">I", t)[0]
-        need(got_size == size, f"vol {i} size {got_size} != {size}")
-    print("FACTORY_UBI_OK", path.name, len(b), sha(b))
+        got_leb = struct.unpack_from(">I", t)[0]  # reserved_pebs (LEB count)
+        if i == 2:
+            need(got_leb == max_leb, f"vol {i} size {got_leb} LEB != {max_leb}")
+        else:
+            need(1 <= got_leb <= max_leb, f"vol {i} size {got_leb} LEB outside [1,{max_leb}]")
+        lebs.append(got_leb)
+    expected = (lebs[0] + lebs[1] + 2) * PEB
+    need(len(b) == expected, f"factory size {len(b)} != {expected} for kernel/rootfs {lebs[0]}/{lebs[1]} LEB")
+    print("FACTORY_UBI_OK", path.name, len(b), sha(b), "kernel_leb", lebs[0], "rootfs_leb", lebs[1])
     return len(b), sha(b)
 
 
