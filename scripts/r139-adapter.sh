@@ -2,6 +2,7 @@
 # Repository-specific adapter: R138 130-item prefetch + R139 extra locked inputs.
 set -euo pipefail
 declare -A EXTRA_PKG_MAP=(
+  ["argp-standalone-1.3.tar.gz"]="package/libs/argp-standalone"
   ["c-ares-1.18.1.tar.gz"]="package/feeds/packages/c-ares"
   ["cJSON-1.7.15.tar.gz"]="package/feeds/packages/cjson"
   ["elfutils-0.180.tar.bz2"]="package/libs/elfutils"

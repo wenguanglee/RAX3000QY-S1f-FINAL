@@ -22,6 +22,7 @@
     "frp-0.51.2.tar.gz"
   ],
   "plus": [
+    "argp-standalone-1.3.tar.gz",
     "elfutils-0.180.tar.bz2",
     "iproute2-5.11.0.tar.xz",
     "ipset-7.6.tar.bz2",
