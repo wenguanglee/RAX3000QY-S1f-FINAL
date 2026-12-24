@@ -19,13 +19,17 @@ C 可分别选择 WireGuard、PBR、SmartDNS、Python3 Light、MQTT 命令行客
 在对应运行的 Summary → Artifacts 下载。固件包核对 BUILD_INFO.txt、manifest 和 SHA256SUMS；软件包核对 selected、dependencies、packages.json 和 SHA256SUMS。下载解压后在清单所在目录执行 `sha256sum -c SHA256SUMS`。只选择与目标系统匹配的依赖，不要批量覆盖系统库。尤其是 kmod 必须匹配 kernel 依赖中的完整 ABI；同为 5.4.164 不保证可用。不要强制安装。
 
 已验证的历史 S1f 内存和 NSS 数据只适用于相应实机。新版本需重新比较 rootfs 长度、空闲与可用内存，不能把压缩包体积变化换算为内存收益。未对新版本作实机升级保证。默认 CI 实验产物不得视为正式发布。历史上曾有 GitHub 生成的 sysupgrade 成功升级反馈，具体运行和签名对应关系未核实。
-### 三种 Actions 入口与本地构建（R8-139）
+### 三种 Actions 入口与本地构建（R8-140）
 
-- A 基础版：[build-firmware.yml](.github/workflows/build-firmware.yml)；B 增强版：[build-plus.yml](.github/workflows/build-plus.yml)；C 独立软件包：[build-packages.yml](.github/workflows/build-packages.yml)。均在 Actions 页面点 Run workflow 触发，无长期第四个入口。
-- 默认 `source/.config` 已是精简 Base（SHA256 `98fb124a8eb61871acf773575960342b8d69f14bae7b1402d3ed907533a2dcff`），不内置目标端 Python/MQTT/FRP/WireGuard/PBR/SmartDNS。R138 参考配置保存在 `configs/r138-reference.config`（SHA256 `5ed879dd…`）。
-- 依赖锁：历史 `dl.json` 130 项完整保留，另加 `configs/r139-extra.json` 的 9 项扩展锁（130+9）与 `configs/r139-extra-map.json` 按变体映射；PBR 与 LuCI 页面来自 `source/package/r139/` 固定引入的 1.1.1-7（GPL-3.0-or-later，`configs/r139-vendor.sha256`）。
-- 本地命令沿用 `make setup`、`make download -j8`、`make -j4`、`make verify` 或 `./build.sh`；不要运行个人 `make menuconfig` 覆盖锁定配置。A 的 Artifact 沿用 `RAX3000QY-S1f-firmware-<run>` 原布局（factory/sysupgrade/FIRMWARE_SHA256SUMS/BUILD_INFO）；B/C 输出 `r139-out/`（B 为双镜像+manifest，C 为 selected/dependencies/packages.json/NOTICE.txt/SHA256SUMS）。
-- 测试状态：云端 A、B、C 全选与 C 单选 MQTT 的验证见 `R8_139_return.md` 与 Actions 记录；临时密钥产物不可直接刷机。
+- A 基础版：[build-firmware.yml](.github/workflows/build-firmware.yml)；B 增强版：[build-plus.yml](.github/workflows/build-plus.yml)；C 独立软件包：[build-packages.yml](.github/workflows/build-packages.yml)。均在 Actions 页面点 Run workflow 触发，无长期第四个入口。三个入口共用 `scripts/r139-precheck.sh` 与 `scripts/r139-build.sh`，仅调用参数分别为 `base`、`plus`、`packages`。
+- 默认 `source/.config` 是唯一 Base 配置（SHA256 `98fb124a8eb61871acf773575960342b8d69f14bae7b1402d3ed907533a2dcff`），不内置目标端 Python/MQTT/FRP/WireGuard/PBR/SmartDNS。R138 参考配置保存在 `configs/r138-reference.config`（SHA256 `5ed879dd…`），仅在预取历史 130 项时临时使用并恢复 Base。
+- 依赖锁：历史 `dl.json` 130 项完整保留，`configs/r139-extra.json` 现有 **15 项**扩展锁（总量 130+15），由 `configs/r139-extra-map.json` 按变体映射；其中 `argp-standalone-1.3.tar.gz`、`binutils-2.35.1.tar.xz` 来自 B 增强版编译的传递依赖，`go1.4-bootstrap-20171003.tar.gz` 与 `go1.19.13.src.tar.gz` 来自 C 选择 FRP 时的 Go 宿主构建，均已按本树对应 Makefile 的 `PKG_HASH`／`BOOTSTRAP_HASH` 核对后锁定。锁内总量与当次必需量不同：A 当次必需 0 项，B 8 项，C 单选 MQTT 3 项、仅 Paho 1 项、PBR 4 项、SmartDNS 1 项、FRP 3 项、全选 12 项。任何在场但未锁定的文件、缺失项或哈希不符都会中止；`source/dl/go-mod-cache` 是 Go 构建缓存目录，按目录精确排除，不跳过任何普通文件有效载荷。PBR 与 LuCI 页面来自 `source/package/r139/` 固定引入的 1.1.1-7（GPL-3.0-or-later，`configs/r139-vendor.sha256`）。
+- 增加软件示例：B 的固定组合来自 `configs/r139.json` 的 `plus` 与 `plus_extra`（WireGuard、PBR、SmartDNS 及配套 LuCI 共九项，均为 `y`）。要在 B 增加已在本树内的软件组，只改 `plus` 数组；需要新增源码包时同步把其 tarball 的官方 `PKG_HASH` 加入 `configs/r139-extra.json`、更新 `configs/r139-vendor.sha256` 与分组映射，再重新验证。不复制第二份 `.config`，也不在 YAML 中追加重复 `CONFIG_` 行。C 的七个复选框选中根包为 `m`，依赖按 Kconfig 解析；不选任何项时在下载前明确报错。
+- 本地命令沿用 `make setup`、`make download -j8`、`make -j4`、`make verify` 或 `./build.sh`；根 `make download` 同时预取历史 130 项并下载当前配置的依赖。不要运行个人 `make menuconfig` 覆盖锁定配置。`scripts/r139-host.sh` 含 GitHub 托管 runner 环境保护，拒绝在普通主机或 self-hosted runner 上执行系统卸载。
+- 产物与校验：A/B 均输出 `r139-out/`（`factory.ubi`、`sysupgrade.bin`、`.manifest`、`BUILD_INFO.txt`、`SHA256SUMS`；A 另保留兼容文件 `FIRMWARE_SHA256SUMS`），A 的 Artifact 名仍为 `RAX3000QY-S1f-firmware-<run>`；C 仅上传 `selected/`、`dependencies/`、`packages.json`、`NOTICE.txt`、`BUILD_INFO.txt` 和 `SHA256SUMS`，并会随依赖编译必要的基础组件与工具链，不生成升级镜像。下载解压后在清单目录执行 `sha256sum -c SHA256SUMS`；A/B 还可核对 `sha256sum -c FIRMWARE_SHA256SUMS`。只选择与目标系统匹配的依赖，不要批量覆盖系统库；kmod 必须匹配 `kernel` 依赖中的完整 ABI，同为 5.4.164 不保证可用，也不要强制安装。
+- 签名说明：默认 A/B/C 均使用临时构建密钥（`SIGNATURE_MODE=ephemeral-build-key`），不可直接刷机；A 保留原有可选正式签名 Secrets 接口，仅三项齐全时注入、私钥 `0600`、任务结束清除，B/C 不接触签名 Secrets。`BUILD_INFO.txt` 如实记录实际签名模式。
+- 旧固件兼容提示：若旧固件已有 `kmod-wireguard` 与 `wireguard-tools` 但缺 `luci-proto-wireguard`，先核实驱动与内核 ABI、版本和依赖兼容，再只补 LuCI 组件；勿强装 kmod 或替换基础系统库。
+- 测试状态：R8-140（均为临时构建密钥 `ephemeral-build-key`，未刷机）：A 基础版 Run `51533555952`（HEAD `bf8edae5`）通过；B 增强版 Run `51555224703`（HEAD `dfde992a`）通过；C 单选 MQTT Run `51536756426`（HEAD `09258834`）通过；C 全选 Run `51564239696`（HEAD `c4638936`）通过；C 空选 Run `51533577267` 按预期在下载前失败。离线测试 `test_lock.py` 23/23、`test_profiles.py` 130/130，根 `make download -j8` 130/130。各 Run 证据与首错见 `R8_140_return.md`。旧 S1f 实机升级记录不得替代本轮验收。
 
 ## 一、结论摘要
 
