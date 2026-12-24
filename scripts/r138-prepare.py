@@ -22,7 +22,7 @@ def main():
     need(SRC.resolve()==SRC,SRC)
     config=SRC/".config"
     need(config.is_file() and not config.is_symlink(),config)
-    print("CONFIG_PROFILE", "R135" if hashlib.sha256(config.read_bytes()).hexdigest()=="5ed879ddfed90c7991ad6bf433b78ac007dd720e32e68c95a477b97afa9963a6" else "CUSTOM_OR_CHANGED")
+    print("CONFIG_PROFILE", "R139_BASE" if hashlib.sha256(config.read_bytes()).hexdigest()=="98fb124a8eb61871acf773575960342b8d69f14bae7b1402d3ed907533a2dcff" else "R135" if hashlib.sha256(config.read_bytes()).hexdigest()=="5ed879ddfed90c7991ad6bf433b78ac007dd720e32e68c95a477b97afa9963a6" else "CUSTOM_OR_CHANGED")
     dirs={SRC/"files"/rel(x.strip(),True) for x in lines("dirs.txt",54)}
     need(len(dirs)==54,"duplicate dirs")
     for d in dirs:

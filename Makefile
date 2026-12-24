@@ -13,9 +13,8 @@ setup:
 check:
 	@bash scripts/r138-stage.sh check
 download: setup
-	@python3 scripts/r138-bundles.py
-	+$(MAKE) -C source download $(if $(REVISION),REVISION="$(REVISION)")
-	@bash scripts/r138-stage.sh dl
+	@bash scripts/r139-adapter.sh prefetch base
+	@bash scripts/r139-adapter.sh lock base
 menuconfig defconfig: setup
 	+$(MAKE) -C source $@ $(if $(REVISION),REVISION="$(REVISION)")
 verify:

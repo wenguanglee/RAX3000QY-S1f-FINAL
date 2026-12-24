@@ -4,6 +4,29 @@
 
 [本地编译](#local-build) · [GitHub Actions](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/actions/workflows/build-firmware.yml) · [依赖归档](https://github.com/wenguanglee/RAX3000QY-S1f-FINAL/releases/tag/dl-qsdk-10) · [工作流](.github/workflows/build-firmware.yml) · [历史记录](GITHUB_ACTIONS.md)
 
+## 三种构建方式
+
+在 Actions 中选工作流，再点 Run workflow。默认配置为 Base。三个入口采用相同的板型、内核、NSS、双频扫描修复及升级逻辑。使用前先核对设备、分区、签名和恢复条件。构建成功不等同于实机通过。
+
+| 入口 | 选择方法 | 得到什么 |
+|---|---|---|
+| [A 基础版](.github/workflows/build-firmware.yml) | 无需选软件 | 精简固件，默认不集成目标端 Python、MQTT、FRP、WireGuard、PBR 或 SmartDNS |
+| [B 增强版](.github/workflows/build-plus.yml) | 固定组合 | 基础版加 WireGuard、PBR 和 SmartDNS 及配套 LuCI，需自行配置，默认不启用隧道和分流 |
+| [C 独立软件包](.github/workflows/build-packages.yml) | 勾选一项或多项 | 仅下载选中组件的 IPK、依赖、版本清单与摘要，不生成升级镜像 |
+
+C 可分别选择 WireGuard、PBR、SmartDNS、Python3 Light、MQTT 命令行客户端、Python Paho MQTT、FRP 客户端。只需 MQTT 命令行时不要选 Paho。Paho 会引入 Python 运行依赖。Python 是编译主机所需的工具，Base 精简的是路由器上的运行环境。
+
+在对应运行的 Summary → Artifacts 下载。固件包核对 BUILD_INFO.txt、manifest 和 SHA256SUMS；软件包核对 selected、dependencies、packages.json 和 SHA256SUMS。下载解压后在清单所在目录执行 `sha256sum -c SHA256SUMS`。只选择与目标系统匹配的依赖，不要批量覆盖系统库。尤其是 kmod 必须匹配 kernel 依赖中的完整 ABI；同为 5.4.164 不保证可用。不要强制安装。
+
+已验证的历史 S1f 内存和 NSS 数据只适用于相应实机。新版本需重新比较 rootfs 长度、空闲与可用内存，不能把压缩包体积变化换算为内存收益。未对新版本作实机升级保证。默认 CI 实验产物不得视为正式发布。历史上曾有 GitHub 生成的 sysupgrade 成功升级反馈，具体运行和签名对应关系未核实。
+### 三种 Actions 入口与本地构建（R8-139）
+
+- A 基础版：[build-firmware.yml](.github/workflows/build-firmware.yml)；B 增强版：[build-plus.yml](.github/workflows/build-plus.yml)；C 独立软件包：[build-packages.yml](.github/workflows/build-packages.yml)。均在 Actions 页面点 Run workflow 触发，无长期第四个入口。
+- 默认 `source/.config` 已是精简 Base（SHA256 `98fb124a8eb61871acf773575960342b8d69f14bae7b1402d3ed907533a2dcff`），不内置目标端 Python/MQTT/FRP/WireGuard/PBR/SmartDNS。R138 参考配置保存在 `configs/r138-reference.config`（SHA256 `5ed879dd…`）。
+- 依赖锁：历史 `dl.json` 130 项完整保留，另加 `configs/r139-extra.json` 的 9 项扩展锁（130+9）与 `configs/r139-extra-map.json` 按变体映射；PBR 与 LuCI 页面来自 `source/package/r139/` 固定引入的 1.1.1-7（GPL-3.0-or-later，`configs/r139-vendor.sha256`）。
+- 本地命令沿用 `make setup`、`make download -j8`、`make -j4`、`make verify` 或 `./build.sh`；不要运行个人 `make menuconfig` 覆盖锁定配置。A 的 Artifact 沿用 `RAX3000QY-S1f-firmware-<run>` 原布局（factory/sysupgrade/FIRMWARE_SHA256SUMS/BUILD_INFO）；B/C 输出 `r139-out/`（B 为双镜像+manifest，C 为 selected/dependencies/packages.json/NOTICE.txt/SHA256SUMS）。
+- 测试状态：云端 A、B、C 全选与 C 单选 MQTT 的验证见 `R8_139_return.md` 与 Actions 记录；临时密钥产物不可直接刷机。
+
 ## 一、结论摘要
 
 ### 是否适合你
