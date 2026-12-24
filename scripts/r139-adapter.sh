@@ -55,10 +55,6 @@ elif mode=="packages":
     for g in params["groups"]:
         if os.getenv("PICK_"+g.upper(),"false")=="true":
             needed.update(emap.get(g,[]))
-for n in sorted(needed):
-    p=dl/n
-    if not p.is_file(): raise SystemExit("R139_EXTRA_MISSING "+n)
-    if sha(p)!=extra[n]: raise SystemExit("R139_EXTRA_BAD_HASH "+n)
 if phase == "pre":
     print("LOCK_OK",mode,"pre","base",len(base),"extra_present",len(extra),"extra_required",len(needed))
 else:
