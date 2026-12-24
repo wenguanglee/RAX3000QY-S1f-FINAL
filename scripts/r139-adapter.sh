@@ -3,6 +3,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
 mode=${2:-base}
+phase=${3:-post}
 case "$1" in
 prefetch)
   # Prefetch the historical 130 inputs with the pinned R138 reference config,
@@ -58,7 +59,14 @@ for n in sorted(needed):
     p=dl/n
     if not p.is_file(): raise SystemExit("R139_EXTRA_MISSING "+n)
     if sha(p)!=extra[n]: raise SystemExit("R139_EXTRA_BAD_HASH "+n)
-print("LOCK_OK",mode,"base",len(base),"extra_present",len(extra),"extra_required",len(needed))
+if phase == "pre":
+    print("LOCK_OK",mode,"pre","base",len(base),"extra_present",len(extra),"extra_required",len(needed))
+else:
+        for n in sorted(needed):
+            p=dl/n
+            if not p.is_file(): raise SystemExit("R139_EXTRA_MISSING "+n)
+            if sha(p)!=extra[n]: raise SystemExit("R139_EXTRA_BAD_HASH "+n)
+        print("LOCK_OK",mode,"post","base",len(base),"extra_present",len(extra),"extra_required",len(needed))
 PY
   ;;
 collect-images)

@@ -19,7 +19,7 @@ if [[ $mode != base ]]; then
 fi
 python3 scripts/r139.py check "$mode"
 make -C source download -j8
-bash scripts/r139-adapter.sh lock "$mode"
+bash scripts/r139-adapter.sh lock "$mode" pre
 if [[ $mode == packages ]]; then
   # This old OpenWrt tree does not pull tools/toolchain/target via package/compile.
   # Build those prerequisites explicitly before IPK compilation.
@@ -33,7 +33,7 @@ else
   bash scripts/r139-adapter.sh collect-images "$mode"
 fi
 python3 scripts/r139.py check "$mode"
-bash scripts/r139-adapter.sh lock "$mode"
+bash scripts/r139-adapter.sh lock "$mode" post
 test -d r139-out
 test -n "$(find r139-out -type f -print -quit)"
 test -z "$(find r139-out -type l -print -quit)"
