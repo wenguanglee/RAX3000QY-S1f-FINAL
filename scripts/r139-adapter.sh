@@ -21,10 +21,11 @@ prefetch)
   ;;
 lock)
   bash scripts/r138-stage.sh dl
-  python3 - "$mode" <<'PY'
+  python3 - "$mode" "$phase" <<'PY'
 import hashlib,json,sys
 from pathlib import Path
 mode=sys.argv[1]
+phase=sys.argv[2]
 base=json.loads(Path("dl.json").read_text())
 extra=json.loads(Path("configs/r139-extra.json").read_text())
 emap=json.loads(Path("configs/r139-extra-map.json").read_text())
