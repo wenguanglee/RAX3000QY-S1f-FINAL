@@ -85,3 +85,7 @@ git push origin main
 ```
 
 如不再希望公开分发 QSDK 依赖，在 Releases 中删除 `dl-qsdk-10` 及其附件 `qsdk-dl-bundle.tar.gz`；如曾配置 Secrets，在 Settings → Secrets and variables → Actions 中逐项删除 `DL_BUNDLE_URL`、`DL_BUNDLE_TOKEN`、`KEY_BUILD`、`KEY_BUILD_PUB`、`KEY_BUILD_UCERT`。历史工件可在 Actions Run 页面删除或等待 14 天自动过期；原有源码与 `RELEASE.md` 不受影响。
+
+## R8-139 三个入口
+
+A（build-firmware.yml）沿用原 R138 输入校验、Release 离线依赖、临时签名、镜像校验与原 Artifact 布局，默认 source/.config 为精简 Base。B（build-plus.yml）与 C（build-packages.yml）复用同一宿主依赖与固定输入检查，不接入正式签名密钥。依赖为 130 项历史锁 + 9 项扩展锁；PBR 为固定引入的 1.1.1-7（iptables 变体，配套 fw3）。

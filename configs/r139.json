@@ -1,0 +1,39 @@
+{
+  "groups": {
+    "wireguard": [
+      "kmod-wireguard",
+      "wireguard-tools",
+      "luci-proto-wireguard"
+    ],
+    "pbr": [
+      "pbr-iptables",
+      "luci-app-pbr"
+    ],
+    "smartdns": [
+      "smartdns",
+      "luci-app-smartdns"
+    ],
+    "python": [
+      "python3-light"
+    ],
+    "mqtt": [
+      "mosquitto-client-ssl"
+    ],
+    "paho": [
+      "python3-paho-mqtt"
+    ],
+    "frp": [
+      "frpc"
+    ]
+  },
+  "plus": [
+    "wireguard",
+    "pbr",
+    "smartdns"
+  ],
+  "exclude": "^(python3.*|micropython.*|libpython3.*|.*mqtt.*|.*mosquitto.*|frpc|frps|luci-app-frp[cs]?|luci-i18n-frp[cs]?-.+|ap-mqtt-reporter|wireguard|wireguard-tools|kmod-wireguard|luci-(proto|app)-wireguard|pbr(-iptables)?|luci-app-pbr|smartdns|luci-app-smartdns|luci-i18n-(wireguard|pbr|smartdns)-.+)$",
+  "plus_extra": [
+    "luci-i18n-pbr-zh-cn",
+    "luci-i18n-smartdns-zh-cn"
+  ]
+}

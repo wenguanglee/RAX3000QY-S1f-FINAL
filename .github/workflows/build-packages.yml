@@ -1,0 +1,76 @@
+name: C - Select IPK packages
+on:
+  workflow_dispatch:
+    inputs:
+      wireguard:
+        description: "WireGuard + LuCI"
+        type: boolean
+        default: false
+      pbr:
+        description: "PBR + LuCI"
+        type: boolean
+        default: false
+      smartdns:
+        description: "SmartDNS + LuCI"
+        type: boolean
+        default: false
+      python:
+        description: "Python 3 Light"
+        type: boolean
+        default: false
+      mqtt:
+        description: "MQTT client (C)"
+        type: boolean
+        default: false
+      paho:
+        description: "Paho MQTT (Python runtime dependencies)"
+        type: boolean
+        default: false
+      frp:
+        description: "FRP client"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: r139-packages-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install host requirements
+        run: bash scripts/r139-host.sh
+      - name: Check pinned inputs and overlay permissions
+        run: |
+          set -eo pipefail
+          chmod +x source/scripts/feeds source/files/sbin/sysupgrade \
+            source/files/lib/upgrade/platform.sh source/files/lib/upgrade/nand.sh
+          echo "98fb124a8eb61871acf773575960342b8d69f14bae7b1402d3ed907533a2dcff  source/.config" | sha256sum -c -
+          echo "4577878813345393ce6f4a3e221e97559973bf0c55da3f954032cfcec4f84c71  source/files/sbin/sysupgrade" | sha256sum -c -
+          echo "db7c9cdb6b6ffb4932fbcc56fd1b6c9f57e281d57f610148b292428daee15584  source/files/lib/upgrade/platform.sh" | sha256sum -c -
+          echo "9292c0ea7cb76186ad74fd9457bea5d57ab03b221df80e73d1afb9aab2262bbe  source/files/lib/upgrade/nand.sh" | sha256sum -c -
+          echo "5ed186ff7740655597ccbbbedc1e8e111ca4565c1565a416a274c8cb94aa91b7  source/package/network/utils/iwinfo/patches/901-s1f-scan.patch" | sha256sum -c -
+          grep -q 'getScanListFull' source/feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
+          make setup
+          echo "PINNED_INPUTS_OK"
+      - name: Build and verify packages
+        env:
+          PICK_WIREGUARD: ${{ inputs.wireguard }}
+          PICK_PBR: ${{ inputs.pbr }}
+          PICK_SMARTDNS: ${{ inputs.smartdns }}
+          PICK_PYTHON: ${{ inputs.python }}
+          PICK_MQTT: ${{ inputs.mqtt }}
+          PICK_PAHO: ${{ inputs.paho }}
+          PICK_FRP: ${{ inputs.frp }}
+        run: bash scripts/r139-build.sh packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAX3000QY-packages-LAB-${{ github.run_id }}-${{ github.run_attempt }}
+          path: r139-out/
+          if-no-files-found: error
+          retention-days: 14

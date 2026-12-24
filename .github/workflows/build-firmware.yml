@@ -1,10 +1,10 @@
-name: Build RAX3000QY S1f factory + sysupgrade
+name: A - Base firmware
 
 on:
   workflow_dispatch:
 
 concurrency:
-  group: rax3000qy-s1f-build
+  group: r139-a-base-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -50,7 +50,9 @@ jobs:
           set -eo pipefail
           chmod +x source/scripts/feeds source/files/sbin/sysupgrade \
             source/files/lib/upgrade/platform.sh source/files/lib/upgrade/nand.sh
-          echo "5ed879ddfed90c7991ad6bf433b78ac007dd720e32e68c95a477b97afa9963a6  source/.config" | sha256sum -c -
+          # R138 reference .config SHA256: 5ed879ddfed90c7991ad6bf433b78ac007dd720e32e68c95a477b97afa9963a6
+          echo "98fb124a8eb61871acf773575960342b8d69f14bae7b1402d3ed907533a2dcff  source/.config" | sha256sum -c -
+          python3 scripts/r139.py check base
           echo "4577878813345393ce6f4a3e221e97559973bf0c55da3f954032cfcec4f84c71  source/files/sbin/sysupgrade" | sha256sum -c -
           echo "db7c9cdb6b6ffb4932fbcc56fd1b6c9f57e281d57f610148b292428daee15584  source/files/lib/upgrade/platform.sh" | sha256sum -c -
           echo "9292c0ea7cb76186ad74fd9457bea5d57ab03b221df80e73d1afb9aab2262bbe  source/files/lib/upgrade/nand.sh" | sha256sum -c -
@@ -123,6 +125,7 @@ jobs:
         run: |
           set -eo pipefail
           python3 scripts/verify_firmware.py
+          python3 scripts/r139.py manifest base
           {
             echo "SIGNATURE_MODE=$SIGNATURE_MODE"
             echo "SOURCE_COMMIT=$(git rev-parse HEAD)"
