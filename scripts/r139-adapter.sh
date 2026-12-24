@@ -1,9 +1,40 @@
 #!/usr/bin/env bash
 # Repository-specific adapter: R138 130-item prefetch + R139 extra locked inputs.
 set -euo pipefail
+declare -A EXTRA_PKG_MAP=(
+  ["c-ares-1.18.1.tar.gz"]="package/feeds/packages/c-ares"
+  ["cJSON-1.7.15.tar.gz"]="package/feeds/packages/cjson"
+  ["elfutils-0.180.tar.bz2"]="package/libs/elfutils"
+  ["frp-0.51.2.tar.gz"]="package/feeds/packages/frp"
+  ["iproute2-5.11.0.tar.xz"]="package/network/utils/iproute2"
+  ["ipset-7.6.tar.bz2"]="package/network/utils/ipset"
+  ["jansson-2.13.1.tar.bz2"]="package/libs/jansson"
+  ["libnftnl-1.1.8.tar.bz2"]="package/libs/libnftnl"
+  ["linux-5.10.10.tar.xz"]="package/network/utils/bpftools"
+  ["mosquitto-2.0.15.tar.gz"]="package/feeds/packages/mosquitto"
+  ["smartdns-43.tar.gz"]="package/feeds/packages/smartdns"
+)
 cd -- "$(dirname -- "$0")/.."
 mode=${2:-base}
 phase=${3:-post}
+extra_needed() {
+python3 - "$1" <<'PY'
+import json,os,sys
+from pathlib import Path
+mode=sys.argv[1]
+emap=json.loads(Path("configs/r139-extra-map.json").read_text())
+needed=set()
+if mode=="plus":
+    for g in json.loads(Path("configs/r139.json").read_text())["plus"]:
+        needed.update(emap.get(g,[]))
+    needed.update(emap.get("plus",[]))
+elif mode=="packages":
+    for g in json.loads(Path("configs/r139.json").read_text())["groups"]:
+        if os.getenv("PICK_"+g.upper(),"false")=="true":
+            needed.update(emap.get(g,[]))
+print(" ".join(sorted(needed)))
+PY
+}
 case "$1" in
 prefetch)
   # Prefetch the historical 130 inputs with the pinned R138 reference config,
@@ -18,6 +49,16 @@ prefetch)
     make -C source download -j8
     bash scripts/r138-stage.sh dl
   )
+  ;;
+download-extra)
+  mode=${2:-base}
+  for n in $(extra_needed "$mode"); do
+    [[ -f source/dl/$n ]] && continue
+    pkg=${EXTRA_PKG_MAP[$n]:-}
+    [[ -n "$pkg" ]] || { echo "EXTRA_NO_PKG_MAP $n" >&2; exit 2; }
+    make -C source "$pkg/download"
+  done
+  echo "EXTRA_DOWNLOAD_OK $mode"
   ;;
 lock)
   bash scripts/r138-stage.sh dl

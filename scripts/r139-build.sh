@@ -19,6 +19,7 @@ fi
 python3 scripts/r139.py check "$mode"
 # Download dependencies of the current (Base/Plus/packages) configuration.
 make -C source download -j8
+bash scripts/r139-adapter.sh download-extra "$mode"
 bash scripts/r139-adapter.sh lock "$mode" pre
 if [[ $mode == packages ]]; then
   # This old OpenWrt tree does not pull tools/toolchain/target via package/compile.
