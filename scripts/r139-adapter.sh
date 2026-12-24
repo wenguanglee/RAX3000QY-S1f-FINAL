@@ -1,23 +1,6 @@
 #!/usr/bin/env bash
 # Repository-specific adapter: R138 130-item prefetch + R139 extra locked inputs.
 set -euo pipefail
-declare -A EXTRA_PKG_MAP=(
-  ["go1.4-bootstrap-20171003.tar.gz"]="package/feeds/packages/golang"
-  ["go1.19.13.src.tar.gz"]="package/feeds/packages/golang"
-  ["binutils-2.35.1.tar.xz"]="package/devel/binutils"
-  ["argp-standalone-1.3.tar.gz"]="package/libs/argp-standalone"
-  ["c-ares-1.18.1.tar.gz"]="package/feeds/packages/c-ares"
-  ["cJSON-1.7.15.tar.gz"]="package/feeds/packages/cjson"
-  ["elfutils-0.180.tar.bz2"]="package/libs/elfutils"
-  ["frp-0.51.2.tar.gz"]="package/feeds/packages/frp"
-  ["iproute2-5.11.0.tar.xz"]="package/network/utils/iproute2"
-  ["ipset-7.6.tar.bz2"]="package/network/utils/ipset"
-  ["jansson-2.13.1.tar.bz2"]="package/libs/jansson"
-  ["libnftnl-1.1.8.tar.bz2"]="package/libs/libnftnl"
-  ["linux-5.10.10.tar.xz"]="package/network/utils/bpftools"
-  ["mosquitto-2.0.15.tar.gz"]="package/feeds/packages/mosquitto"
-  ["smartdns-43.tar.gz"]="package/feeds/packages/smartdns"
-)
 cd -- "$(dirname -- "$0")/.."
 mode=${2:-base}
 phase=${3:-post}
@@ -28,7 +11,9 @@ from pathlib import Path
 mode=sys.argv[1]
 emap=json.loads(Path("configs/r139-extra-map.json").read_text())
 needed=set()
-if mode=="plus":
+if os.getenv("R141_POOL")=="true":
+    for names in emap.values(): needed.update(names)
+elif mode=="plus":
     for g in json.loads(Path("configs/r139.json").read_text())["plus"]:
         needed.update(emap.get(g,[]))
     needed.update(emap.get("plus",[]))
@@ -56,9 +41,10 @@ prefetch)
   ;;
 download-extra)
   mode=${2:-base}
-  for n in $(extra_needed "$mode"); do
+  names=$(extra_needed "$mode")
+  for n in $names; do
     [[ -f source/dl/$n ]] && continue
-    pkg=${EXTRA_PKG_MAP[$n]:-}
+    pkg=$(python3 -c 'import json,sys,re; p=json.load(open("configs/r141-download.json"))[sys.argv[1]]; sys.exit(2) if not re.fullmatch(r"package/[A-Za-z0-9_+/-]+",p) else print(p)' "$n")
     [[ -n "$pkg" ]] || { echo "EXTRA_NO_PKG_MAP $n" >&2; exit 2; }
     make -C source "$pkg/download"
   done
@@ -67,7 +53,7 @@ download-extra)
 lock)
   bash scripts/r138-stage.sh dl
   python3 - "$mode" "$phase" <<'PY'
-import hashlib,json,sys
+import os,hashlib,json,sys
 from pathlib import Path
 mode,phase=sys.argv[1:]
 if phase not in ("pre","post"): raise SystemExit("bad phase "+phase)
@@ -91,7 +77,9 @@ for p in dl.iterdir():
 missing=[n for n in base if not (dl/n).is_file()]
 if missing: raise SystemExit("R138_INPUTS_MISSING "+",".join(missing))
 needed=set()
-if mode=="plus":
+if os.getenv("R141_POOL")=="true":
+    for names in emap.values(): needed.update(names)
+elif mode=="plus":
     cfg=Path("source/.config").read_text()
     for g in json.loads(Path("configs/r139.json").read_text())["plus"]:
         needed.update(emap.get(g,[]))

@@ -2,6 +2,15 @@ name: A - Base firmware
 
 on:
   workflow_dispatch:
+    inputs:
+      with_pool:
+        description: "Build matching IPKs as a separate artifact"
+        type: boolean
+        default: true
+      sign:
+        description: "Authorized signing only (protected environment required)"
+        type: boolean
+        default: false
 
 concurrency:
   group: r139-a-base-${{ github.ref }}
@@ -12,9 +21,11 @@ permissions:
 
 env:
   TZ: Asia/Shanghai
+  WITH_POOL: ${{ inputs.with_pool }}
 
 jobs:
   build:
+    environment: ${{ inputs.sign && 's1f-signing' || 's1f-lab' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     steps:
@@ -29,12 +40,15 @@ jobs:
         run: bash scripts/r139-host.sh
 
       - name: Optional official signing key injection
+        if: inputs.sign
         env:
           KEY_BUILD: ${{ secrets.KEY_BUILD }}
           KEY_BUILD_PUB: ${{ secrets.KEY_BUILD_PUB }}
           KEY_BUILD_UCERT: ${{ secrets.KEY_BUILD_UCERT }}
         run: |
           set -eo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]] || exit 2
+          umask 077
           if [ -n "$KEY_BUILD" ] && [ -n "$KEY_BUILD_PUB" ] && [ -n "$KEY_BUILD_UCERT" ]; then
             printf '%s\n' "$KEY_BUILD" > source/key-build
             printf '%s\n' "$KEY_BUILD_PUB" > source/key-build.pub
@@ -43,8 +57,8 @@ jobs:
             echo "SIGNATURE_MODE=official-secret" >> "$GITHUB_ENV"
             echo "SIGNATURE_MODE=official-secret"
           else
-            echo "SIGNATURE_MODE=ephemeral-build-key" >> "$GITHUB_ENV"
-            echo "SIGNATURE_MODE=ephemeral-build-key (NOT flashable without local official signing)"
+            echo "Requested signing but secrets are incomplete" >&2
+            exit 2
           fi
 
       - name: Build and verify base
@@ -60,6 +74,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - uses: actions/upload-artifact@v4
+        if: inputs.with_pool
+        with:
+          name: S1f-pool-${{ github.run_id }}-${{ github.run_attempt }}
+          path: r141-pool/
+          if-no-files-found: error
+          retention-days: 14
       - name: Remove injected signing keys
         if: always()
         run: rm -f source/key-build source/key-build.pub source/key-build.ucert

@@ -21,4 +21,9 @@ menuconfig defconfig: setup
 verify:
 	@bash scripts/r138-stage.sh verify
 help:
-	@printf '%s\n' 'make setup | make menuconfig | make download -j8 | make -j4 | make verify' 'Default: prepare, download, build and verify. No flashing or release.'
+	@printf '%s\n' 'make setup | make menuconfig | make download -j8 | make -j4 | make verify | make base | make plus | make packages PICK_MQTT=true' 'Default: prepare, download, build and verify. No flashing or release.'
+
+.PHONY: base plus packages
+base plus packages:
+	@bash scripts/r139-precheck.sh $@
+	@bash scripts/r139-build.sh $@
