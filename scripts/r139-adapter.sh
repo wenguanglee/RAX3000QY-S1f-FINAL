@@ -48,11 +48,11 @@ if mode=="plus":
     for g in json.loads(Path("configs/r139.json").read_text())["plus"]:
         needed.update(emap.get(g,[]))
 elif mode=="packages":
-    import importlib.util
-    spec=importlib.util.spec_from_file_location("r139","scripts/r139.py")
-    m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-    for g in m.selection("packages"):
-        needed.update(emap.get(g,[]))
+    import os
+    params=json.loads(Path("configs/r139.json").read_text())
+    for g in params["groups"]:
+        if os.getenv("PICK_"+g.upper(),"false")=="true":
+            needed.update(emap.get(g,[]))
 for n in sorted(needed):
     p=dl/n
     if not p.is_file(): raise SystemExit("R139_EXTRA_MISSING "+n)
