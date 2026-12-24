@@ -2,6 +2,8 @@
 # Repository-specific adapter: R138 130-item prefetch + R139 extra locked inputs.
 set -euo pipefail
 declare -A EXTRA_PKG_MAP=(
+  ["go1.4-bootstrap-20171003.tar.gz"]="package/feeds/packages/golang"
+  ["go1.19.13.src.tar.gz"]="package/feeds/packages/golang"
   ["binutils-2.35.1.tar.xz"]="package/devel/binutils"
   ["argp-standalone-1.3.tar.gz"]="package/libs/argp-standalone"
   ["c-ares-1.18.1.tar.gz"]="package/feeds/packages/c-ares"
