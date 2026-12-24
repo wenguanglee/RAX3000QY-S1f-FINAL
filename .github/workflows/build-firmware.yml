@@ -12,89 +12,21 @@ permissions:
 
 env:
   TZ: Asia/Shanghai
-  TARGET_DIR: source/bin/targets/ipq50xx/arm
 
 jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 180
-
     steps:
-      - name: Checkout pinned source tree
-        uses: actions/checkout@v4
-
-      - name: Prepare Ubuntu 22.04 build environment
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          df -hT
-          sudo apt-get remove -y '^dotnet-.*' '^llvm-.*' 'php.*' '^mongodb-.*' '^mysql-.*' \
-            azure-cli google-cloud-sdk google-chrome-stable firefox powershell mono-devel libgl1-mesa-dri || true
-          sudo rm -rf /usr/share/dotnet /usr/local/graalvm /usr/local/.ghcup \
-            /usr/local/share/powershell /usr/local/share/chromium /usr/local/lib/android
-          sudo -E apt-get -qq update
-          sudo -E apt-get install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
-            bzip2 ccache clang cmake cpio curl device-tree-compiler ecj fastjar flex gawk gettext gcc-multilib \
-            g++-multilib git gnutls-dev gperf haveged help2man intltool lib32gcc-s1 libc6-dev-i386 libelf-dev \
-            libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses5-dev libncursesw5 \
-            libncursesw5-dev libpython3-dev libreadline-dev libssl-dev libtool lld llvm lrzsz mkisofs msmtp \
-            nano ninja-build p7zip p7zip-full patch pkgconf python2.7 python3 python3-pip python3-ply \
-            python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig \
-            texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev
-          sudo -E apt-get -qq autoremove --purge
-          sudo -E apt-get -qq clean
-          sudo timedatectl set-timezone "$TZ"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check pinned inputs and overlay permissions
-        run: |
-          set -eo pipefail
-          chmod +x source/scripts/feeds source/files/sbin/sysupgrade \
-            source/files/lib/upgrade/platform.sh source/files/lib/upgrade/nand.sh
-          # R138 reference .config SHA256: 5ed879ddfed90c7991ad6bf433b78ac007dd720e32e68c95a477b97afa9963a6
-          echo "98fb124a8eb61871acf773575960342b8d69f14bae7b1402d3ed907533a2dcff  source/.config" | sha256sum -c -
-          python3 scripts/r139.py check base
-          echo "4577878813345393ce6f4a3e221e97559973bf0c55da3f954032cfcec4f84c71  source/files/sbin/sysupgrade" | sha256sum -c -
-          echo "db7c9cdb6b6ffb4932fbcc56fd1b6c9f57e281d57f610148b292428daee15584  source/files/lib/upgrade/platform.sh" | sha256sum -c -
-          echo "9292c0ea7cb76186ad74fd9457bea5d57ab03b221df80e73d1afb9aab2262bbe  source/files/lib/upgrade/nand.sh" | sha256sum -c -
-          echo "5ed186ff7740655597ccbbbedc1e8e111ca4565c1565a416a274c8cb94aa91b7  source/package/network/utils/iwinfo/patches/901-s1f-scan.patch" | sha256sum -c -
-          grep -q 'getScanListFull' source/feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
-          make setup
-          echo "PINNED_INPUTS_OK"
+        run: bash scripts/r139-precheck.sh base
 
-      - name: Fetch offline dependencies (130 files, dl.json)
-        env:
-          DL_BUNDLE_URL: ${{ secrets.DL_BUNDLE_URL }}
-          DL_BUNDLE_TOKEN: ${{ secrets.DL_BUNDLE_TOKEN }}
-        run: |
-          set -eo pipefail
-          mkdir -p source/dl
-          if [ -n "$DL_BUNDLE_URL" ]; then
-            echo "Using DL_BUNDLE_URL from repository secrets"
-            AUTH=()
-            if [ -n "$DL_BUNDLE_TOKEN" ]; then AUTH=(-H "Authorization: Bearer $DL_BUNDLE_TOKEN"); fi
-            curl -fL --retry 3 "${AUTH[@]}" "$DL_BUNDLE_URL" -o dl-bundle.tar.gz
-          else
-            echo "Using bundled 10 QSDK + 23 extra dependencies from repository Release dl-qsdk-10"
-            curl -fL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/dl-qsdk-10/qsdk-dl-bundle.tar.gz" \
-              -o dl-bundle.tar.gz
-            curl -fL --retry 3 "https://github.com/${GITHUB_REPOSITORY}/releases/download/dl-qsdk-10/dl-extra-23.tar.gz" \
-              -o dl-extra.tar.gz
-          fi
-          FIRST=$(tar -tzf dl-bundle.tar.gz | sed -n '1p')
-          case "$FIRST" in
-            dl/*) tar -xzf dl-bundle.tar.gz -C source ;;
-            *) tar -xzf dl-bundle.tar.gz -C source/dl ;;
-          esac
-          if [ -f dl-extra.tar.gz ]; then
-            FIRST_EXTRA=$(tar -tzf dl-extra.tar.gz | sed -n '1p')
-            case "$FIRST_EXTRA" in
-              dl/*) tar -xzf dl-extra.tar.gz -C source ;;
-              *) tar -xzf dl-extra.tar.gz -C source/dl ;;
-            esac
-          fi
-          rm -f dl-bundle.tar.gz dl-extra.tar.gz
-          bash scripts/r139-adapter.sh prefetch base
-          sha256sum -c configs/r139-base.sha256
+      - name: Prepare Ubuntu 22.04 build environment
+        run: bash scripts/r139-host.sh
 
       - name: Optional official signing key injection
         env:
@@ -111,43 +43,23 @@ jobs:
             echo "SIGNATURE_MODE=official-secret" >> "$GITHUB_ENV"
             echo "SIGNATURE_MODE=official-secret"
           else
-            echo "SIGNATURE_MODE=ephemeral-build-key (NOT flashable without local official signing)" >> "$GITHUB_ENV"
-            echo "SIGNATURE_MODE=ephemeral-build-key"
+            echo "SIGNATURE_MODE=ephemeral-build-key" >> "$GITHUB_ENV"
+            echo "SIGNATURE_MODE=ephemeral-build-key (NOT flashable without local official signing)"
           fi
 
-      - name: Compile factory UBI and sysupgrade
-        run: |
-          set -eo pipefail
-          echo "Compiling with $(nproc) jobs"
-          make -C source -j"$(nproc)" || make -C source -j1 V=s
+      - name: Build and verify base
+        env:
+          DL_BUNDLE_URL: ${{ secrets.DL_BUNDLE_URL }}
+          DL_BUNDLE_TOKEN: ${{ secrets.DL_BUNDLE_TOKEN }}
+        run: bash scripts/r139-build.sh base
 
-      - name: Verify factory UBI and sysupgrade artifacts
-        run: |
-          set -eo pipefail
-          python3 scripts/verify_firmware.py
-          python3 scripts/r139.py manifest base
-          {
-            echo "SIGNATURE_MODE=$SIGNATURE_MODE"
-            echo "SOURCE_COMMIT=$(git rev-parse HEAD)"
-            echo "BUILD_RUN=$GITHUB_RUN_NUMBER"
-            echo "FIRMWARE_NOTICE=Ephemeral-signed builds cannot pass device validate_firmware_image; sign locally with the official key before flashing."
-          } > BUILD_INFO.txt
-          cat BUILD_INFO.txt
-          cat FIRMWARE_SHA256SUMS
-
-      - name: Upload firmware artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: RAX3000QY-S1f-firmware-${{ github.run_number }}
-          path: |
-            source/bin/targets/ipq50xx/arm/*nand-factory.ubi
-            source/bin/targets/ipq50xx/arm/*nand-sysupgrade.bin
-            FIRMWARE_SHA256SUMS
-            BUILD_INFO.txt
+          path: r139-out/
           if-no-files-found: error
           retention-days: 14
 
       - name: Remove injected signing keys
         if: always()
-        run: |
-          rm -f source/key-build source/key-build.pub source/key-build.ucert
+        run: rm -f source/key-build source/key-build.pub source/key-build.ucert

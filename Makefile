@@ -14,6 +14,7 @@ check:
 	@bash scripts/r138-stage.sh check
 download: setup
 	@bash scripts/r139-adapter.sh prefetch base
+	@make -C source download -j8
 	@bash scripts/r139-adapter.sh lock base
 menuconfig defconfig: setup
 	+$(MAKE) -C source $@ $(if $(REVISION),REVISION="$(REVISION)")
