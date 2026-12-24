@@ -4,6 +4,7 @@
     "elfutils-0.180.tar.bz2",
     "iproute2-5.11.0.tar.xz",
     "ipset-7.6.tar.bz2",
+    "libnftnl-1.1.8.tar.bz2",
     "linux-5.10.10.tar.xz"
   ],
   "smartdns": [
@@ -23,6 +24,7 @@
     "elfutils-0.180.tar.bz2",
     "iproute2-5.11.0.tar.xz",
     "ipset-7.6.tar.bz2",
+    "libnftnl-1.1.8.tar.bz2",
     "linux-5.10.10.tar.xz",
     "smartdns-43.tar.gz"
   ]
