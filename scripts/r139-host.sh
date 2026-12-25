@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Aligned with the approved R138 "Prepare Ubuntu 22.04 build environment" step.
 set -euo pipefail
+# This script removes packages and directories. Only allow GitHub-hosted runners.
+if [[ "${GITHUB_ACTIONS:-}" != "true" || "${RUNNER_ENVIRONMENT:-}" != "github-hosted" ]]; then
+  echo 'REFUSE_NON_GITHUB_HOSTED_RUNNER: run only on GitHub-hosted ubuntu-22.04 runners' >&2
+  exit 2
+fi
 export DEBIAN_FRONTEND=noninteractive
 df -hT
 sudo apt-get remove -y '^dotnet-.*' '^llvm-.*' 'php.*' '^mongodb-.*' '^mysql-.*' \

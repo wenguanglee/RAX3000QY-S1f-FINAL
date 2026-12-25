@@ -4,6 +4,26 @@ set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
 mode=${2:-base}
 phase=${3:-post}
+extra_needed() {
+python3 - "$1" <<'PY'
+import json,os,sys
+from pathlib import Path
+mode=sys.argv[1]
+emap=json.loads(Path("configs/r139-extra-map.json").read_text())
+needed=set()
+if os.getenv("R141_POOL")=="true":
+    for names in emap.values(): needed.update(names)
+elif mode=="plus":
+    for g in json.loads(Path("configs/r139.json").read_text())["plus"]:
+        needed.update(emap.get(g,[]))
+    needed.update(emap.get("plus",[]))
+elif mode=="packages":
+    for g in json.loads(Path("configs/r139.json").read_text())["groups"]:
+        if os.getenv("PICK_"+g.upper(),"false")=="true":
+            needed.update(emap.get(g,[]))
+print(" ".join(sorted(needed)))
+PY
+}
 case "$1" in
 prefetch)
   # Prefetch the historical 130 inputs with the pinned R138 reference config,
@@ -19,12 +39,24 @@ prefetch)
     bash scripts/r138-stage.sh dl
   )
   ;;
+download-extra)
+  mode=${2:-base}
+  names=$(extra_needed "$mode")
+  for n in $names; do
+    [[ -f source/dl/$n ]] && continue
+    pkg=$(python3 -c 'import json,sys,re; p=json.load(open("configs/r141-download.json"))[sys.argv[1]]; sys.exit(2) if not re.fullmatch(r"package/[A-Za-z0-9_+/-]+",p) else print(p)' "$n")
+    [[ -n "$pkg" ]] || { echo "EXTRA_NO_PKG_MAP $n" >&2; exit 2; }
+    make -C source "$pkg/download"
+  done
+  echo "EXTRA_DOWNLOAD_OK $mode"
+  ;;
 lock)
   bash scripts/r138-stage.sh dl
-  python3 - "$mode" <<'PY'
-import hashlib,json,sys
+  python3 - "$mode" "$phase" <<'PY'
+import os,hashlib,json,sys
 from pathlib import Path
-mode=sys.argv[1]
+mode,phase=sys.argv[1:]
+if phase not in ("pre","post"): raise SystemExit("bad phase "+phase)
 base=json.loads(Path("dl.json").read_text())
 extra=json.loads(Path("configs/r139-extra.json").read_text())
 emap=json.loads(Path("configs/r139-extra-map.json").read_text())
@@ -37,6 +69,7 @@ def sha(p):
         for b in iter(lambda:f.read(1048576),b""): h.update(b)
     return h.hexdigest()
 for p in dl.iterdir():
+    if p.name == "go-mod-cache" and p.is_dir() and not p.is_symlink(): continue
     if p.name.startswith(".") and p.is_file() and p.stat().st_size==0: continue
     if p.is_symlink() or not p.is_file() or p.name not in pins:
         raise SystemExit("REVIEW UNPINNED INPUT "+p.name)
@@ -44,7 +77,9 @@ for p in dl.iterdir():
 missing=[n for n in base if not (dl/n).is_file()]
 if missing: raise SystemExit("R138_INPUTS_MISSING "+",".join(missing))
 needed=set()
-if mode=="plus":
+if os.getenv("R141_POOL")=="true":
+    for names in emap.values(): needed.update(names)
+elif mode=="plus":
     cfg=Path("source/.config").read_text()
     for g in json.loads(Path("configs/r139.json").read_text())["plus"]:
         needed.update(emap.get(g,[]))
@@ -59,14 +94,8 @@ for n in sorted(needed):
     p=dl/n
     if not p.is_file(): raise SystemExit("R139_EXTRA_MISSING "+n)
     if sha(p)!=extra[n]: raise SystemExit("R139_EXTRA_BAD_HASH "+n)
-if phase == "pre":
-    print("LOCK_OK",mode,"pre","base",len(base),"extra_present",len(extra),"extra_required",len(needed))
-else:
-        for n in sorted(needed):
-            p=dl/n
-            if not p.is_file(): raise SystemExit("R139_EXTRA_MISSING "+n)
-            if sha(p)!=extra[n]: raise SystemExit("R139_EXTRA_BAD_HASH "+n)
-        print("LOCK_OK",mode,"post","base",len(base),"extra_present",len(extra),"extra_required",len(needed))
+print("LOCK_OK",mode,phase,"base",len(base),"extra_present",
+      sum((dl/n).is_file() for n in extra),"extra_required",len(needed))
 PY
   ;;
 collect-images)

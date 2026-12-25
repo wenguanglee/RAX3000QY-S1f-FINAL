@@ -2,6 +2,14 @@ name: C - Select IPK packages
 on:
   workflow_dispatch:
     inputs:
+      source_run:
+        description: "A/B Run ID (same commit). Blank = standalone LAB, no firmware match"
+        type: string
+        required: false
+      image_sha256:
+        description: "Optional sysupgrade SHA256 for matching mode"
+        type: string
+        required: false
       wireguard:
         description: "WireGuard + LuCI"
         type: boolean
@@ -32,6 +40,7 @@ on:
         default: false
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: r139-packages-${{ github.ref }}
   cancel-in-progress: false
@@ -39,34 +48,37 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 180
+    env:
+      SOURCE_RUN: ${{ inputs.source_run }}
+      IMAGE_SHA256: ${{ inputs.image_sha256 }}
+      PICK_WIREGUARD: ${{ inputs.wireguard }}
+      PICK_PBR: ${{ inputs.pbr }}
+      PICK_SMARTDNS: ${{ inputs.smartdns }}
+      PICK_PYTHON: ${{ inputs.python }}
+      PICK_MQTT: ${{ inputs.mqtt }}
+      PICK_PAHO: ${{ inputs.paho }}
+      PICK_FRP: ${{ inputs.frp }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Install host requirements
-        run: bash scripts/r139-host.sh
-      - name: Check pinned inputs and overlay permissions
+      - name: Check selection
         run: |
-          set -eo pipefail
-          chmod +x source/scripts/feeds source/files/sbin/sysupgrade \
-            source/files/lib/upgrade/platform.sh source/files/lib/upgrade/nand.sh
-          echo "98fb124a8eb61871acf773575960342b8d69f14bae7b1402d3ed907533a2dcff  source/.config" | sha256sum -c -
-          echo "4577878813345393ce6f4a3e221e97559973bf0c55da3f954032cfcec4f84c71  source/files/sbin/sysupgrade" | sha256sum -c -
-          echo "db7c9cdb6b6ffb4932fbcc56fd1b6c9f57e281d57f610148b292428daee15584  source/files/lib/upgrade/platform.sh" | sha256sum -c -
-          echo "9292c0ea7cb76186ad74fd9457bea5d57ab03b221df80e73d1afb9aab2262bbe  source/files/lib/upgrade/nand.sh" | sha256sum -c -
-          echo "5ed186ff7740655597ccbbbedc1e8e111ca4565c1565a416a274c8cb94aa91b7  source/package/network/utils/iwinfo/patches/901-s1f-scan.patch" | sha256sum -c -
-          grep -q 'getScanListFull' source/feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js
-          make setup
-          echo "PINNED_INPUTS_OK"
-      - name: Build and verify packages
+          PYTHONPATH=scripts python3 -c 'from r139 import selection; print(selection("packages"))'
+          [[ -n "$SOURCE_RUN" || -z "$IMAGE_SHA256" ]]
+      - name: Extract same-run packages
+        if: inputs.source_run != ''
         env:
-          PICK_WIREGUARD: ${{ inputs.wireguard }}
-          PICK_PBR: ${{ inputs.pbr }}
-          PICK_SMARTDNS: ${{ inputs.smartdns }}
-          PICK_PYTHON: ${{ inputs.python }}
-          PICK_MQTT: ${{ inputs.mqtt }}
-          PICK_PAHO: ${{ inputs.paho }}
-          PICK_FRP: ${{ inputs.frp }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/r141-fetch.sh
+      - name: Check pinned inputs and overlay permissions
+        if: inputs.source_run == ''
+        run: bash scripts/r139-precheck.sh packages
+      - name: Prepare Ubuntu 22.04 build environment
+        if: inputs.source_run == ''
+        run: bash scripts/r139-host.sh
+      - name: Build and verify packages
+        if: inputs.source_run == ''
         run: bash scripts/r139-build.sh packages
       - uses: actions/upload-artifact@v4
         with:
