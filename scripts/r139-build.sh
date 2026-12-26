@@ -12,6 +12,8 @@ if [[ $mode == packages ]]; then profile=r139; export WITH_POOL=false; fi
 export R141_POOL=$WITH_POOL
 jobs=${JOBS:-4}
 [[ $jobs =~ ^[1-9][0-9]*$ ]]
+# Test the package and image gates before spending time on the toolchain.
+if [[ $mode != packages && ${GITHUB_ACTIONS:-} == true ]]; then bash tests/r150/run.sh; fi
 # Shared precheck already ran make check/setup once in the workflow.
 sha256sum -c configs/r139-base.sha256
 python3 scripts/r139.py check base

@@ -1,6 +1,7 @@
 """Profile fragments, same-build IPK catalog, verified offline selection."""
 import hashlib, json, os, re, runpy, shutil, sys
 from pathlib import Path
+from r150_wireguard import verify_ipk
 from r139 import cfg, groups, params, excluded, edit, parse, selection, need
 control = runpy.run_path(str(Path(__file__).with_name("r139-collect.py")))["control"]
 out = Path("r139-out")
@@ -95,6 +96,8 @@ def catalog(mode):
             need(len(hits)==1,"review "+name+" -> "+dep)
             todo.extend(hits)
     files={k:files[k] for k in sorted(keep)}
+    kernel_check(controls["kmod-wireguard"],abi)
+    verify_ipk(files["kmod-wireguard"])
     dest.mkdir()
     index={}
     for n,p in files.items():

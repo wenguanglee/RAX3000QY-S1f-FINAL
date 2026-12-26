@@ -81,7 +81,8 @@ make verify
 
 - A、B 共用的普通应用写入 `configs/base.extra`，仅 B 使用的写入 `configs/plus.extra`，每行一条 `CONFIG_PACKAGE_名称=y`（例如 `CONFIG_PACKAGE_nano=y`），且目标包须已在本树内。
 - 七组内置选装清单仍在 `configs/r139.json`；内置组及翻译由该清单控制，不通过 `.extra` 重复声明。
-- 新增需要外部源码的包时，必须核对目标包 Makefile 的官方 `PKG_HASH`，并同步补齐 `configs/r139-extra.json`、`configs/r139-extra-map.json` 与 `configs/r141-download.json`。下载锁包含历史 130 项与当前 15 项扩展输入，缺失、未锁定或哈希不符都会阻断构建；不要关闭校验。
+- 新增需要外部源码的包时，必须核对目标包 Makefile 的 `PKG_HASH` 或 `Download/HASH`，并同步补齐 `configs/r139-extra.json`、`configs/r139-extra-map.json` 与 `configs/r141-download.json`。下载锁包含历史 130 项与当前 16 项扩展输入。缺少必需输入、存在未锁定文件或哈希不符时，构建会停止。
+- [R150 WireGuard 验证](docs/R150-WireGuard.md) 增加了 IPQ50xx 内核驱动和 IPK 内容检查。旧版 C 提取成功只能证明包文件一致，不能证明驱动可用。
 - 不手改已锁定的 `source/.config` 后运行配置版工作流；自定义请走 `.extra` 或本地 checkout。
 
 ## 9. 如何提取对应固件的 IPK

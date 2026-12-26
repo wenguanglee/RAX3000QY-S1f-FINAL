@@ -1256,16 +1256,29 @@ define KernelPackage/wireguard
   SUBMENU:=$(NETWORK_SUPPORT_MENU)
   TITLE:=WireGuard secure network tunnel
   DEPENDS:= \
-	  +kmod-crypto-lib-chacha20poly1305 \
-	  +kmod-crypto-lib-curve25519 \
+	  +!TARGET_ipq50xx:kmod-crypto-lib-chacha20poly1305 \
+	  +!TARGET_ipq50xx:kmod-crypto-lib-curve25519 \
 	  +kmod-udptunnel4 \
 	  +IPV6:kmod-udptunnel6
   KCONFIG:= \
 	  CONFIG_WIREGUARD \
 	  CONFIG_WIREGUARD_DEBUG=n
-  FILES:=$(LINUX_DIR)/drivers/net/wireguard/wireguard.ko
+  FILES:=$(LINUX_DIR)/$(if $(CONFIG_TARGET_ipq50xx),net,drivers/net)/wireguard/wireguard.ko
   AUTOLOAD:=$(call AutoProbe,wireguard)
 endef
+
+# IPQ50xx omits the generic 5.4 backports. Fetch the official compat
+# sources during download, before the QSDK kernel prepare step runs.
+ifeq ($(CONFIG_TARGET_ipq50xx),y)
+ifneq ($(filter y m,$(CONFIG_PACKAGE_kmod-wireguard)),)
+define Download/r150-wgcompat
+  FILE:=wireguard-linux-compat-1.0.20220627.tar.xz
+  URL:=https://git.zx2c4.com/wireguard-linux-compat/snapshot https://sources.buildroot.net/wireguard-linux-compat
+  HASH:=362d412693c8fe82de00283435818d5c5def7f15e2433a07a9fe99d0518f63c0
+endef
+$(eval $(call Download,r150-wgcompat))
+endif
+endif
 
 define KernelPackage/wireguard/description
   WireGuard is a novel VPN that runs inside the Linux Kernel and utilizes

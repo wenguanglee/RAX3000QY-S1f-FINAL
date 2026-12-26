@@ -13,5 +13,6 @@
   "libnftnl-1.1.8.tar.bz2": "package/libs/libnftnl",
   "linux-5.10.10.tar.xz": "package/network/utils/bpftools",
   "mosquitto-2.0.15.tar.gz": "package/feeds/packages/mosquitto",
-  "smartdns-43.tar.gz": "package/feeds/packages/smartdns"
+  "smartdns-43.tar.gz": "package/feeds/packages/smartdns",
+  "wireguard-linux-compat-1.0.20220627.tar.xz": "package/kernel/linux"
 }

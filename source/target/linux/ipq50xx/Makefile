@@ -18,6 +18,7 @@ include $(INCLUDE_DIR)/target.mk
 define Kernel/Prepare/Default
 	$(LINUX_CAT) $(DL_DIR)/$(LINUX_SOURCE) | $(TAR) -C $(KERNEL_BUILD_DIR) $(TAR_OPTIONS)
 	$(Kernel/Patch)
+	$(if $(filter y m,$(CONFIG_PACKAGE_kmod-wireguard)),python3 "$(TOPDIR)/../scripts/r150_wireguard.py" integrate "$(LINUX_DIR)" "$(DL_DIR)")
 	$(if $(QUILT),touch $(LINUX_DIR)/.quilt_used)
 endef
 
