@@ -119,6 +119,11 @@ def main():
     sysup = find("-nand-sysupgrade.bin")
     f = check_factory(factory)
     s = check_sysupgrade(sysup)
+    from r152_verify import verify_pair
+    config = (ROOT / "source/.config").read_text().splitlines()
+    profile = "plus" if "CONFIG_PACKAGE_kmod-wireguard=y" in config else "base"
+    report = verify_pair(factory, sysup, profile)
+    print("R152_PAIR_OK", json.dumps(report, sort_keys=True))
     lines = [f"{f[1]}  {factory.name}\n", f"{s[1]}  {sysup.name}\n"]
     (ROOT / "FIRMWARE_SHA256SUMS").write_text("".join(lines), encoding="utf-8")
     print("FIRMWARE_VERIFY_OK")

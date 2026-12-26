@@ -228,9 +228,19 @@ cmcc_rax3000q_layout_check() {
 	root_lebs=$(((root_length + r_ueb - 1) / r_ueb))
 	[ "$kernel_lebs" -gt 0 ] && [ "$root_lebs" -gt 0 ] || return 1
 
-	# Lab policy: stay within the observed S1b layout, not a UBIFS minimum.
+	# R152: preserve the S1f geometry and enumerate only the historical
+	# layout and both R150 projections. The third volume gets the remainder.
 	[ "$total" = 880 ] && [ "$badpeb" = 0 ] && [ "$reserved" = 20 ] || return 1
-	[ "$avail" = 0 ] && [ "$k_res" = 28 ] && [ "$r_res" = 116 ] && [ "$d_res" = 712 ] || return 1
+	[ "$avail" = 0 ] || return 1
+	case "$k_res:$r_res:$d_res" in
+		28:116:712|28:83:745|28:87:741) ;;
+		*) return 1 ;;
+	esac
+	# Reject targets that would re-create an unrecognised layout.
+	case "$kernel_lebs:$root_lebs" in
+		28:116|28:83|28:87) ;;
+		*) return 1 ;;
+	esac
 	data_min=712
 	# Removing the three existing volumes returns their PEBs to avail_pebs.
 	reclaim=$((k_res + r_res + d_res))
