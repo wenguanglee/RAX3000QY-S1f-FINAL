@@ -1,5 +1,9 @@
 # RAX3000QY-S1f-FINAL
 
+> ⚠️ **禁刷警告（2026-12-27）**：R160-B 固件刷入后设备持续失联（R161 事故），**禁止再次刷入**。
+> 完整固件版本状态台账见 [FIRMWARE_STATUS.md](FIRMWARE_STATUS.md)。R162-B 仅离线验收通过，未实机验证，禁止自动部署。
+
+
 ## 1. 项目简介
 
 面向中国移动 RAX3000QY（IPQ5018 + QCN6122、256 MiB RAM）的 ImmortalWrt 固件工程，采用固定 QSDK 5.4.164、32 位 ARM 工具链。项目提供三套 GitHub Actions 入口：A 精简基础版、B 增强版（WireGuard / PBR / SmartDNS）、C 独立 IPK 软件包；A/B 同一次构建还会输出与自身固件 ABI 匹配的配套 IPK 包池。所有默认云端构建均使用临时签名密钥，仅作实验与验证，不能直接刷机。
