@@ -1,5 +1,7 @@
 {
-  "wireguard": [],
+  "wireguard": [
+    "wireguard-linux-compat-1.0.20220627.tar.xz"
+  ],
   "pbr": [
     "elfutils-0.180.tar.bz2",
     "iproute2-5.11.0.tar.xz",

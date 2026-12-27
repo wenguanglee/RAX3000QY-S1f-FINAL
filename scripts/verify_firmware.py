@@ -95,6 +95,11 @@ def check_sysupgrade(path):
         sq.write_bytes(root)
         listing = subprocess.check_output(["unsquashfs", "-lln", str(sq)],
                                           env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}, text=True)
+        from r150_wireguard import verify_build
+        verify_build(ROOT, sq)
+        if "CONFIG_PACKAGE_kmod-wireguard=y" not in (ROOT / "source/.config").read_text().splitlines():
+            need(not re.search(r"squashfs-root/(lib/modules/[^/]+/wireguard\.ko|usr/bin/wg|lib/netifd/proto/wireguard\.sh)(?:\s|$)", listing),
+                 "unexpected WireGuard files in base image")
     rows = {}
     for line in listing.splitlines():
         m = re.match(r"^([dlcbps-]\S{9})\s+(\S+)\s+(\d+(?:,\s*\d+)?)\s+\d{4}-\d\d-\d\d\s+\d\d:\d\d(?::\d\d)?\s+squashfs-root(?:/(.*))?$", line)
