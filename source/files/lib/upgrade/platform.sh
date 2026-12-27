@@ -234,12 +234,12 @@ cmcc_rax3000q_layout_check() {
 	[ "$avail" = 0 ] || return 1
 	case "$k_res:$r_res:$d_res" in
 		28:116:712|28:83:745|28:87:741) ;;
-		*) return 1 ;;
+		*) command -v v >/dev/null 2>&1 && v "R160: unsupported live volumes $k_res/$r_res/$d_res"; return 1 ;;
 	esac
 	# Reject targets that would re-create an unrecognised layout.
 	case "$kernel_lebs:$root_lebs" in
 		28:116|28:83|28:87) ;;
-		*) return 1 ;;
+		*) command -v v >/dev/null 2>&1 && v "R160: unsupported target blocks $kernel_lebs/$root_lebs"; return 1 ;;
 	esac
 	data_min=712
 	# Removing the three existing volumes returns their PEBs to avail_pebs.
@@ -414,6 +414,16 @@ platform_check_image() {
 				v "Unexpected live UBI layout; refusing cmcc,rax3000q upgrade."
 				return 1
 			}
+			# R160: reject a keep request before starting a destructive upgrade.
+			if [ "${SAVE_CONFIG:-0}" = 1 ]; then
+				local cfg
+				for cfg in network wireless; do
+					[ -s "$CMCC_ETC_ROOT/config/$cfg" ] || {
+						v "R160: missing or empty config/$cfg; refusing keep upgrade."
+						return 1
+					}
+				done
+			fi
 			cmcc_rax3000q_backup_policy_check || {
 				v "Backup policy check failed; refusing cmcc,rax3000q upgrade."
 				return 1

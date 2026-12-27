@@ -11,9 +11,9 @@ import unittest
 
 PLATFORM = Path(__file__).resolve().parents[2] / "source/files/lib/upgrade/platform.sh"
 OLD_SCRIPT = "db7c9cdb6b6ffb4932fbcc56fd1b6c9f57e281d57f610148b292428daee15584"
-NEW_SCRIPT = "97e84db4827171ee6ef9a547368d356c320d5a004a27c1e448da8f448cbd04a9"
+NEW_SCRIPT = "d3e5840ffe630dbdd2377d5640eae32bfcd378c3ea66253fbe58f1c6cd718194"
 OLD_FUNC = "16a7c732aa499db03aab81e5432b0a8e37a233c0e94707bf212373b00a2d8c83"
-NEW_FUNC = "277e474d7237dff3459dbb8931370584e8f40fa934c2c4a73bb1afe2facea1de"
+NEW_FUNC = "04b76851c3f9db96aee2362ef21a58bf55723b53357103430ebe5a95498f8d05"
 # Restore the old policy in memory. The resulting *entire* file must match R150.
 OLD_POLICY = (
     b'\t# Lab policy: stay within the observed S1b layout, not a UBIFS minimum.\n'
@@ -39,7 +39,9 @@ def sha(data):
 def predicates(blob):
     if sha(blob) != NEW_SCRIPT:
         raise ValueError("unreviewed platform.sh")
-    lines = blob.splitlines(keepends=True)
+    guard = b'\t\t\t# R160: reject a keep request before starting a destructive upgrade.\n\t\t\tif [ "${SAVE_CONFIG:-0}" = 1 ]; then\n\t\t\t\tlocal cfg\n\t\t\t\tfor cfg in network wireless; do\n\t\t\t\t\t[ -s "$CMCC_ETC_ROOT/config/$cfg" ] || {\n\t\t\t\t\t\tv "R160: missing or empty config/$cfg; refusing keep upgrade."\n\t\t\t\t\t\treturn 1\n\t\t\t\t\t}\n\t\t\t\tdone\n\t\t\tfi\n'
+    if blob.count(guard) != 1: raise ValueError("keep guard")
+    lines = blob.replace(guard,b"",1).splitlines(keepends=True)
     old = b"".join(lines[:230]) + OLD_POLICY + b"".join(lines[243:])
     if sha(old) != OLD_SCRIPT:
         raise ValueError("unexpected changes outside the layout policy")
@@ -159,6 +161,12 @@ class Layout(unittest.TestCase):
                 fields = fixture(VOLUMES["A"])
                 fields.update(changes)
                 self.assertEqual(execute(self.new, fields, TARGETS["B"]), 1)
+
+    def test_r160_live(self):
+        fields = fixture((28,87,741))
+        for pair in ((3475856,10499072),(3474796,10976256)):
+            self.assertEqual(execute(self.new,fields,pair),0)
+        self.assertEqual(execute(self.new,fixture((28,86,742)),(3474796,10976256)),1)
 
     def test_volume_safety(self):
         for idx in range(3):

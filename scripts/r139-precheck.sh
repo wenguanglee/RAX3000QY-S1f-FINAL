@@ -10,7 +10,7 @@ chmod +x source/scripts/feeds source/files/sbin/sysupgrade \
 # R138 reference .config SHA256: 5ed879ddfed90c7991ad6bf433b78ac007dd720e32e68c95a477b97afa9963a6
 echo "98fb124a8eb61871acf773575960342b8d69f14bae7b1402d3ed907533a2dcff  source/.config" | sha256sum -c -
 echo "4577878813345393ce6f4a3e221e97559973bf0c55da3f954032cfcec4f84c71  source/files/sbin/sysupgrade" | sha256sum -c -
-echo "97e84db4827171ee6ef9a547368d356c320d5a004a27c1e448da8f448cbd04a9  source/files/lib/upgrade/platform.sh" | sha256sum -c -
+echo "d3e5840ffe630dbdd2377d5640eae32bfcd378c3ea66253fbe58f1c6cd718194  source/files/lib/upgrade/platform.sh" | sha256sum -c -
 echo "9292c0ea7cb76186ad74fd9457bea5d57ab03b221df80e73d1afb9aab2262bbe  source/files/lib/upgrade/nand.sh" | sha256sum -c -
 echo "5ed186ff7740655597ccbbbedc1e8e111ca4565c1565a416a274c8cb94aa91b7  source/package/network/utils/iwinfo/patches/901-s1f-scan.patch" | sha256sum -c -
 grep -q 'getScanListFull' source/feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js

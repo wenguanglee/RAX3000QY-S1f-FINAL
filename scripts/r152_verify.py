@@ -12,7 +12,7 @@ PEB, LEB = 131072, 126976
 PROFILES = {"base": (28,83,745), "plus": (28,87,741)}
 OLD = "db7c9cdb6b6ffb4932fbcc56fd1b6c9f57e281d57f610148b292428daee15584"
 PINS = {
-    "lib/upgrade/platform.sh":"97e84db4827171ee6ef9a547368d356c320d5a004a27c1e448da8f448cbd04a9",
+    "lib/upgrade/platform.sh":"d3e5840ffe630dbdd2377d5640eae32bfcd378c3ea66253fbe58f1c6cd718194",
     "lib/upgrade/nand.sh":"9292c0ea7cb76186ad74fd9457bea5d57ab03b221df80e73d1afb9aab2262bbe",
     "sbin/sysupgrade":"4577878813345393ce6f4a3e221e97559973bf0c55da3f954032cfcec4f84c71",
 }
