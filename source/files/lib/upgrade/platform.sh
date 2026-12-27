@@ -230,7 +230,14 @@ cmcc_rax3000q_layout_check() {
 
 	# Lab policy: stay within the observed S1b layout, not a UBIFS minimum.
 	[ "$total" = 880 ] && [ "$badpeb" = 0 ] && [ "$reserved" = 20 ] || return 1
-	[ "$avail" = 0 ] && [ "$k_res" = 28 ] && [ "$r_res" = 116 ] && [ "$d_res" = 712 ] || return 1
+	# CMCC RAX3000Q: reference, measured and build-derived volume pairs.
+	[ "$avail" = 0 ] || return 1
+	case "$k_res:$r_res:$d_res" in
+		28:87:741|28:116:712) ;;
+		*) return 1 ;;
+	esac
+	[ "$kernel_lebs" = 28 ] || return 1
+	[ "$root_lebs" -ge 81 ] && [ "$root_lebs" -le 116 ] || return 1
 	data_min=712
 	# Removing the three existing volumes returns their PEBs to avail_pebs.
 	reclaim=$((k_res + r_res + d_res))
